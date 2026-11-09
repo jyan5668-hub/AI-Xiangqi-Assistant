@@ -1,0 +1,72 @@
+[
+  {
+    "tool": "read_games",
+    "arguments": {
+      "sample": "games_sample"
+    },
+    "ok": true,
+    "result": {
+      "games": [
+        {
+          "id": "G001",
+          "result": "red_win",
+          "plies": 40
+        },
+        {
+          "id": "G002",
+          "result": "black_win",
+          "plies": 60
+        },
+        {
+          "id": "G003",
+          "result": "draw",
+          "plies": 80
+        },
+        {
+          "id": "G004",
+          "result": "red_win",
+          "plies": 100
+        }
+      ],
+      "source": "data/exp6/games_sample.json"
+    }
+  },
+  {
+    "tool": "read_games",
+    "arguments": {
+      "sample": "../games.json"
+    },
+    "ok": false,
+    "error": "ACCESS_DENIED",
+    "message": "只允许固定样例标识，禁止任意文件路径"
+  },
+  {
+    "tool": "summarize_games",
+    "arguments": {
+      "game_ids": [
+        "G001",
+        "G002",
+        "G003",
+        "G004"
+      ]
+    },
+    "ok": true,
+    "result": {
+      "total": 4,
+      "red_win": 2,
+      "black_win": 1,
+      "draw": 1,
+      "total_plies": 280,
+      "average_plies": 70.0
+    }
+  },
+  {
+    "tool": "summarize_games",
+    "arguments": {
+      "game_ids": []
+    },
+    "ok": false,
+    "error": "INVALID_ARGUMENT",
+    "message": "game_ids必须为1至20个互异的短字符串"
+  }
+]

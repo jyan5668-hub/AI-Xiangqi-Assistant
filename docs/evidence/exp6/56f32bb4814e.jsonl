@@ -1,0 +1,5 @@
+{"task_id": "56f32bb4814e", "timestamp": "2026-11-09T10:50:02.724963+00:00", "step": 0, "event": "started", "elapsed_ms": 0.0, "goal": "读取全部象棋样例对局，统计总局数、红胜、黑胜、和棋、总单步数与平均单步数。", "export": false, "limits": {"max_steps": 8, "model_timeout": 30, "tool_timeout": 3, "total_timeout": 180, "confirmation_timeout": 60, "max_errors": 2}}
+{"task_id": "56f32bb4814e", "timestamp": "2026-11-09T10:50:02.834594+00:00", "step": 1, "event": "error", "elapsed_ms": 110.0, "error": "HTTP_401", "message": "模型服务返回HTTP 401；请核对接口、密钥和余额"}
+{"task_id": "56f32bb4814e", "timestamp": "2026-11-09T10:50:02.959690+00:00", "step": 2, "event": "error", "elapsed_ms": 235.0, "error": "HTTP_401", "message": "模型服务返回HTTP 401；请核对接口、密钥和余额"}
+{"task_id": "56f32bb4814e", "timestamp": "2026-11-09T10:50:03.090467+00:00", "step": 3, "event": "error", "elapsed_ms": 360.0, "error": "HTTP_401", "message": "模型服务返回HTTP 401；请核对接口、密钥和余额"}
+{"task_id": "56f32bb4814e", "timestamp": "2026-11-09T10:50:03.091894+00:00", "step": 3, "event": "finished", "elapsed_ms": 360.0, "status": "ERROR_LIMIT", "reason": "累计失败超过上限；已回传错误", "summary": null}

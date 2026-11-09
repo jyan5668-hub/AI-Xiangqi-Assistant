@@ -1,0 +1,9 @@
+{
+  "description": "实验六人工构造的样例，不代表真实用户战绩；plies表示单步着法数",
+  "games": [
+    {"id": "G001", "result": "red_win", "plies": 40},
+    {"id": "G002", "result": "black_win", "plies": 60},
+    {"id": "G003", "result": "draw", "plies": 80},
+    {"id": "G004", "result": "red_win", "plies": 100}
+  ]
+}

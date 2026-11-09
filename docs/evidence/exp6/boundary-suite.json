@@ -1,0 +1,134 @@
+[
+  {
+    "case": "脚本正常链路",
+    "expected": "SUCCESS",
+    "actual": "SUCCESS",
+    "passed": true,
+    "task_id": "9070c4aa6fff",
+    "steps": 3,
+    "elapsed_ms": 219.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "错误参数后修正",
+    "expected": "SUCCESS",
+    "actual": "SUCCESS",
+    "passed": true,
+    "task_id": "cd90b1b38c02",
+    "steps": 4,
+    "elapsed_ms": 219.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "样例不存在",
+    "expected": "ERROR_LIMIT",
+    "actual": "ERROR_LIMIT",
+    "passed": true,
+    "task_id": "39512955c0f2",
+    "steps": 3,
+    "elapsed_ms": 312.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "最大两步",
+    "expected": "STEP_LIMIT",
+    "actual": "STEP_LIMIT",
+    "passed": true,
+    "task_id": "b6c08937cb96",
+    "steps": 2,
+    "elapsed_ms": 203.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "模拟确认同意",
+    "expected": "SUCCESS",
+    "actual": "SUCCESS",
+    "passed": true,
+    "task_id": "b56cba7f5330",
+    "steps": 4,
+    "elapsed_ms": 219.0,
+    "export_file_count": 1,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "模拟确认拒绝",
+    "expected": "USER_DENIED",
+    "actual": "USER_DENIED",
+    "passed": true,
+    "task_id": "7bc77a8dfee8",
+    "steps": 3,
+    "elapsed_ms": 219.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "模型超时",
+    "expected": "MODEL_TIMEOUT",
+    "actual": "MODEL_TIMEOUT",
+    "passed": true,
+    "task_id": "a358880978e0",
+    "steps": 1,
+    "elapsed_ms": 31.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "总时限",
+    "expected": "TOTAL_TIMEOUT",
+    "actual": "TOTAL_TIMEOUT",
+    "passed": true,
+    "task_id": "be1afba6660a",
+    "steps": 1,
+    "elapsed_ms": 31.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "工具超时",
+    "expected": "ERROR_LIMIT",
+    "actual": "ERROR_LIMIT",
+    "passed": true,
+    "task_id": "be719342ed6e",
+    "steps": 1,
+    "elapsed_ms": 47.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "虚构完成",
+    "expected": "ERROR_LIMIT",
+    "actual": "ERROR_LIMIT",
+    "passed": true,
+    "task_id": "1ca001fa1747",
+    "steps": 1,
+    "elapsed_ms": 0.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "越权工具",
+    "expected": "ERROR_LIMIT",
+    "actual": "ERROR_LIMIT",
+    "passed": true,
+    "task_id": "64c33ab4e82c",
+    "steps": 1,
+    "elapsed_ms": 0.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  },
+  {
+    "case": "确认等待超时",
+    "expected": "CONFIRM_TIMEOUT",
+    "actual": "CONFIRM_TIMEOUT",
+    "passed": true,
+    "task_id": "7f0e512e4553",
+    "steps": 3,
+    "elapsed_ms": 250.0,
+    "export_file_count": 0,
+    "model": "scripted-test-double"
+  }
+]
