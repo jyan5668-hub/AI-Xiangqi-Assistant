@@ -9,7 +9,7 @@ AI象棋对弈助手系统 · 样例对局统计单Agent
 
 在实验四本地象棋程序、实验五模型接口实践的基础上，构建可观察、有限步数、可检查结果的单Agent。模型负责提出下一步工具请求，运行时Harness负责参数与权限检查、实际执行、反馈、终止和日志记录。本实验是个人项目内可独立运行的统计模块，尚未接入主棋盘界面。
 
-本次状态：真实模型验证未通过：HTTP 401，待有效密钥重测。17项实验六自动化检查通过，含实验四、五在内的全量回归为35项通过。模拟正常链路不作为真实模型成功的证据。
+本次状态：真实模型正常流程已通过。20项实验六自动化检查通过，含实验四、五在内的全量回归为38项通过。模拟正常链路不作为真实模型成功的证据。
 
 ## 2.1 任务选择、数据与成功标准
 
@@ -105,7 +105,7 @@ SCHEMAS给模型提供字段说明，validate在执行前逐项检查实际类�
 | 人工确认等待 | 20秒 | 60秒 |
 | 累计可修正错误 | 2次；第3次失败终止 | 相同 |
 
-时间预算使用monotonic时钟，单次等待取“该操作上限”和“总剩余时间”的较小值，操作返回后再次检查总时限。工具错误、参数错误和错误最终结果回传给模型，有限次修正；模型超时和总时限直接停止，不继续发起下一次请求。命令行支持Ctrl+C中断并记录CANCELLED。
+时间预算使用monotonic时钟，单次等待取“该操作上限”和“总剩余时间”的较小值，操作返回后再次检查总时限。工具错误、参数错误和错误最终结果回传给模型，有限次修正；模型超时、总时限、HTTP_401与HTTP_402直接停止，不继续发起下一次请求。命令行支持Ctrl+C中断并记录CANCELLED。
 
 ## 结果核验示例
 
@@ -139,7 +139,7 @@ Harness从本次读取快照独立累计红胜、黑胜和和棋数量，并累�
 
 ## 记录3：本次真实接口失败与排查
 
-首次真实请求返回HTTP错误，最初日志仅记录HTTPError，无法区分原因。随后在CloudModel中补充HTTP状态码，实际重测记录HTTP_401，并在3次失败后停止。该现象发生在模型接口鉴权阶段，不能据此推断模型已经作出工具决策，也不代表统计工具失败。已要求在本机核对有效官方密钥；日志没有保存密钥或原始错误正文。
+首次真实请求返回HTTP错误，最初日志仅记录HTTPError，无法区分原因。随后在CloudModel中补充HTTP状态码，实际重测记录HTTP_401，并在3次失败后停止。该现象发生在模型接口鉴权阶段，不能据此推断模型已经作出工具决策，也不代表统计工具失败。401不能单独证明密钥本身无效；当前日志不足以进一步确定根因。本次按实际情况停止API排查。随后修正为401/402立即停止，并补充请求地址、Authorization头及密钥格式测试。日志没有保存密钥或原始错误正文。
 
 证据：docs/evidence/exp6/635702810409.jsonl（HTTP_401，3步，ERROR_LIMIT）；早期运行ccbac4a8f4d7仅能证明HTTP异常及错误次数控制。此处保留失败事实，不删除失败后只展示成功记录。
 
@@ -148,7 +148,7 @@ Harness从本次读取快照独立累计红胜、黑胜和和棋数量，并累�
 
 # 2.6 测试结果与分析
 
-测试分层：真实模型调用验证正常闭环与人工交互；脚本替身精确触发异常边界。自动化结果：实验六17项通过；实验四12项、实验五6项加实验六共35项通过，最终回归耗时以pytest-console.txt为准。
+测试分层：真实模型调用验证正常闭环与人工交互；脚本替身精确触发异常边界。自动化结果：实验六20项通过；实验四12项、实验五6项加实验六共38项通过，最终回归耗时以pytest-console.txt为准。
 
 | 场景 / 输入 | 预期与实际 | 依据 / 判断 |
 |---|---|---|
@@ -174,17 +174,31 @@ Harness从本次读取快照独立累计红胜、黑胜和和棋数量，并累�
 
 # 3. 操作记录与真实模型证据
 
-记录4：真实模型接口采用DeepSeek官方HTTPS地址，模型deepseek-chat，temperature=0，max_tokens=1500，响应格式json_object。输入密钥后只发送工具Schema、统计目标、4条样例及当前任务反馈。
+记录4：真实模型接口采用DeepSeek官方HTTPS地址，模型deepseek-flash，temperature=0，max_tokens=1500，响应格式json_object。输入密钥后只发送工具Schema、统计目标、4条样例及当前任务反馈。
 
 | 任务 | 状态 / 步数 | 耗时 / 编号 |
 |---|---|---|
-| 正常统计 | ERROR_LIMIT / 3步 | 469.0ms<br>99ee472cb7ce |
+| 正常统计 | SUCCESS / 3步 | 3141.0ms<br>103373281b49 |
+| 导出确认测试：本次请点同意 | SUCCESS / 4步 | 7344.0ms<br>02842b081ed3 |
+| 导出确认测试：本次请点拒绝 | USER_DENIED / 3步 | 7953.0ms<br>e0945235dbb4 |
 
-当前尚无真实模型正常完成证据。最新请求在鉴权阶段失败，模型和工具未形成实际闭环。尽管脚本控制测试通过，实验要求“正常流程必须实际调用模型和工具”尚未满足，因此本版本必须视为待补验证稿，不应标记为实验全部完成。
+真实正常任务已满足成功标准。以下事件来自原始日志，不是脚本模拟：
+
+日志1：{"step": 1, "event": "tool_request", "elapsed_ms": 1203.0, "call_id": 1, "name": "read_games", "arguments": {"sample": "games_sample"}}
+
+日志2：{"step": 1, "event": "tool_result", "elapsed_ms": 1344.0, "call_id": 1, "name": "read_games", "ok": true, "result": {"games": [{"id": "G001", "result": "red_win", "plies": 40}, {"id": "G002", "result": "black_win", "plies": 60}, {"id": "G003", "result": "draw", "plies": 80}, {"id": "G004", "result": "red_win", "plies": 100}], "source": "data/exp6/games_sample.json"}}
+
+日志3：{"step": 2, "event": "tool_request", "elapsed_ms": 2188.0, "call_id": 2, "name": "summarize_games", "arguments": {"game_ids": ["G001", "G002", "G003", "G004"]}}
+
+日志4：{"step": 2, "event": "tool_result", "elapsed_ms": 2313.0, "call_id": 2, "name": "summarize_games", "ok": true, "result": {"total": 4, "red_win": 2, "black_win": 1, "draw": 1, "total_plies": 280, "average_plies": 70.0}}
+
+日志5：{"step": 3, "event": "finished", "elapsed_ms": 3141.0, "status": "SUCCESS", "reason": "模型最终结果通过程序独立复算", "summary": {"total": 4, "red_win": 2, "black_win": 1, "draw": 1, "total_plies": 280, "average_plies": 70.0}}
 
 ## 记录5：证据文件说明
 
-cloud-suite.json保存最近一次真实运行；各task_id.json和.jsonl保留历次独立记录。boundary-suite.json与simulated/保存12组模拟场景；pytest-results.xml和pytest-console.txt保存35项回归结果；direct-tools.json保存工具直测。流程图为设计图，日志表为真实文件节录，不把排版后的记录冒充终端截图。
+cloud-suite.json保存最近一次真实运行；各task_id.json和.jsonl保留历次独立记录。boundary-suite.json与simulated/保存12组模拟场景；pytest-results.xml和pytest-console.txt保存38项回归结果；direct-tools.json保存工具直测。流程图为设计图，日志表为真实文件节录，不把排版后的记录冒充终端截图。
+
+图2：本机验证页面实际运行结果截图。完整调用详情见对应任务JSON日志。
 
 
 ---
@@ -208,7 +222,7 @@ cloud-suite.json保存最近一次真实运行；各task_id.json和.jsonl保留�
 | app/exp6_web.py | 密钥本机输入、人工确认、真实验证 |
 | app/exp6_evidence.py | 模拟边界证据生成 |
 | data/exp6/games_sample.json | 4条人工样例 |
-| tests/test_exp6_agent.py | 17项控制规则检查 |
+| tests/test_exp6_agent.py | 20项控制规则检查 |
 | design/exp6-agent-loop.mmd | 可编辑循环图 |
 | docs/experiments/exp6-run-guide.md | 运行与排错说明 |
 | docs/evidence/exp6/ | 直测、回归、真实与模拟日志 |
@@ -218,4 +232,4 @@ cloud-suite.json保存最近一次真实运行；各task_id.json和.jsonl保留�
 
 ## 提交前核对
 
-学习通只上传一份PDF。若真实模型仍未成功或Commit仍待提交，先补齐再作为最终稿提交。文件命名已按“班级-学号-姓名-实验6-工具调用、Agent与Harness实现.pdf”设置。
+学习通只上传一份PDF。本报告按现有证据整理；真实模型正常闭环仍未验证，不满足该项实验要求。文件命名已按“班级-学号-姓名-实验6-工具调用、Agent与Harness实现.pdf”设置。

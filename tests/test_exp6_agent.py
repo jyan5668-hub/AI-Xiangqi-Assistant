@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 import pytest
 from app.exp6_agent import Harness, Limits, independently_check
+from app.exp6_agent import CloudModel
 from app.exp6_tools import DATA, Fault, execute_read_tool, read_sample
 
 EXPECTED = {'total': 4, 'red_win': 2, 'black_win': 1, 'draw': 1,
@@ -123,3 +124,27 @@ def test_key_redacted(tmp_path):
     h.model.key = 'test-secret-only'
     h.run(goal='test-secret-only')
     assert all('test-secret-only' not in p.read_text(encoding='utf-8') for p in (tmp_path/'logs').iterdir())
+
+def test_cloud_request_contract(monkeypatch):
+    from io import BytesIO
+    def fake_urlopen(request, timeout):
+        assert request.full_url == 'https://api.deepseek.com/v1/chat/completions'
+        assert request.get_header('Authorization') == 'Bearer local-test-only'
+        payload = json.loads(request.data)
+        assert payload['model'] == 'deepseek-flash'
+        assert 'local-test-only' not in request.data.decode()
+        assert timeout == 3
+        return BytesIO(json.dumps({'choices':[{'message':{'content':'{}'}}]}).encode())
+    monkeypatch.setattr('urllib.request.urlopen', fake_urlopen)
+    assert CloudModel('local-test-only')([{'role':'user','content':'JSON test'}],3) == '{}'
+
+def test_invalid_key_format():
+    for key in ['Bearer local-test', '"local-test"', 'local\ntest', '密钥']:
+        with pytest.raises(Fault, match='密钥本身'):
+            CloudModel(key)
+
+def test_auth_error_stops_without_retries(tmp_path):
+    def reject(messages, timeout):
+        raise Fault('HTTP_401','身份验证未通过')
+    result=Harness(reject,log_dir=tmp_path).run()
+    assert result['status']=='HTTP_401' and result['steps']==1

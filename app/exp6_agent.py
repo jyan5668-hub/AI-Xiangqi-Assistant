@@ -38,9 +38,12 @@ def bounded(function, timeout, code):
     return value
 
 class CloudModel:
-    def __init__(self, key, endpoint='https://api.deepseek.com/v1', model='deepseek-chat'):
+    def __init__(self, key, endpoint='https://api.deepseek.com/v1', model='deepseek-flash'):
+        key = key.strip() if isinstance(key, str) else ''
         if not key:
             raise Fault('CONFIG_ERROR', '尚未提供API密钥')
+        if key.lower().startswith('bearer ') or key.startswith(('"', "'")) or any(c.isspace() or ord(c) > 127 for c in key):
+            raise Fault('CONFIG_ERROR', '请输入密钥本身，不要带引号、Bearer前缀、换行或中文字符')
         if not endpoint.startswith('https://'):
             raise Fault('CONFIG_ERROR', '接口必须使用HTTPS')
         self.key, self.endpoint, self.name = key, endpoint.rstrip('/'), model
@@ -55,7 +58,13 @@ class CloudModel:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read(262144))
         except urllib.error.HTTPError as exc:
-            raise Fault('HTTP_' + str(exc.code), '模型服务返回HTTP ' + str(exc.code) + '；请核对接口、密钥和余额') from None
+            explanations = {
+                401: '身份验证未通过；需核对密钥来源、完整性及是否仍有效，不能仅凭状态码确定是哪一项',
+                402: '服务端报告余额不足，请在官方平台核对余额',
+                429: '请求达到服务限制，请稍后再试',
+            }
+            detail = explanations.get(exc.code, '服务端拒绝请求，需核对接口状态')
+            raise Fault('HTTP_' + str(exc.code), 'HTTP ' + str(exc.code) + '：' + detail) from None
         return payload['choices'][0]['message']['content']
 
 @dataclass
@@ -232,7 +241,7 @@ class Harness:
             except Fault as exc:
                 self.log('error', error=exc.code, message=str(exc))
                 self.feedback({'ok': False, 'error': exc.code, 'message': str(exc)})
-                if exc.code in ('TOTAL_TIMEOUT', 'MODEL_TIMEOUT', 'CONFIRM_TIMEOUT'):
+                if exc.code in ('TOTAL_TIMEOUT', 'MODEL_TIMEOUT', 'CONFIRM_TIMEOUT', 'HTTP_401', 'HTTP_402'):
                     return self.finish(exc.code, str(exc))
                 errors += 1
             except Exception as exc:
@@ -258,7 +267,7 @@ def main():
         key = getpass('DeepSeek API Key（不显示，不保存）：')
     try:
         model = CloudModel(key, os.getenv('LLM_ENDPOINT', 'https://api.deepseek.com/v1'),
-                           os.getenv('LLM_MODEL', 'deepseek-chat'))
+                           os.getenv('LLM_MODEL', 'deepseek-flash'))
     except Fault as exc:
         print(exc)
         return 2

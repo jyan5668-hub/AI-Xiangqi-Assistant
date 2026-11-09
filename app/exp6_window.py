@@ -44,7 +44,7 @@ class Window(QWidget):
         self.setStyleSheet('QWidget{font-family:Microsoft YaHei;font-size:14px;background:#f5f7fb;color:#182235;} QLineEdit,QPlainTextEdit{background:white;border:1px solid #cbd5e1;padding:9px;} QPushButton{background:#245fd2;color:white;padding:10px;border-radius:5px;}')
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel('实验六 · 工具调用、Agent 与 Harness'))
-        layout.addWidget(QLabel('接口：https://api.deepseek.com/v1    模型：deepseek-chat\n仅发送人工构造的4条样例。密钥不保存、不写入日志。'))
+        layout.addWidget(QLabel('接口：https://api.deepseek.com/v1    模型：deepseek-flash\n仅发送人工构造的4条样例。密钥不保存、不写入日志。'))
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
         self.key.setPlaceholderText('在这里粘贴 DeepSeek API Key')

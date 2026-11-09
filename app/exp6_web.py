@@ -13,7 +13,7 @@ STATE = {'running': False, 'results': [], 'confirmation': None, 'message': '等�
 LOCK = threading.Lock()
 HTML = '''<!doctype html><html lang="zh"><meta charset="utf-8"><title>实验六 Agent 验证</title>
 <style>body{max-width:960px;margin:36px auto;background:#f3f6fa;color:#182c45;font:17px/1.6 Microsoft YaHei,sans-serif}section{background:white;padding:24px;border-radius:12px;margin:16px 0}input{padding:12px;width:65%;font-size:16px}button{padding:12px 18px;background:#245bd1;color:white;border:0;border-radius:6px;margin:8px;cursor:pointer}pre{white-space:pre-wrap;font:15px/1.6 Consolas,Microsoft YaHei}#confirm{border:2px solid #e2a02a;display:none}</style>
-<h1>实验六 · 单 Agent 与 Harness 验证</h1><p>AI象棋对弈助手 | DeepSeek · deepseek-chat</p>
+<h1>实验六 · 单 Agent 与 Harness 验证</h1><p>AI象棋对弈助手 | DeepSeek · deepseek-flash</p>
 <section><b>本机输入密钥</b><p>密钥不保存到文件或日志。只向 api.deepseek.com 发送工具定义与4条人工样例。</p>
 <input id="key" type="password" autocomplete="off" placeholder="粘贴 DeepSeek API Key"><button id="start" onclick="startRun()">开始验证</button>
 <p>共3组：正常统计 → 导出时同意 → 导出时拒绝。每组由真实模型决定调用工具。</p></section>
@@ -26,7 +26,11 @@ async function answer(approved){await post('/confirm',{id:cid,approved});}
 async function poll(){try{let s=await(await fetch('/state',{headers:{'X-Task-Token':token}})).json();document.getElementById('message').textContent=s.message;document.getElementById('results').textContent=JSON.stringify(s.results,null,2);document.getElementById('start').disabled=s.running;document.getElementById('confirm').style.display=s.confirmation?'block':'none';if(s.confirmation){cid=s.confirmation.id;document.getElementById('ctitle').textContent=s.confirmation.label;document.getElementById('desc').textContent=s.confirmation.description;}}finally{setTimeout(poll,1000)}}poll();</script></html>'''
 
 def run_suite(key):
-    model = CloudModel(key)
+    try:
+        model = CloudModel(key)
+    except Fault as exc:
+        STATE.update(running=False, message=str(exc))
+        return
     full = []
     for label, export in [('正常统计',False),('导出确认测试：本次请点同意',True),('导出确认测试：本次请点拒绝',True)]:
         STATE['message'] = '正在执行：' + label
@@ -45,14 +49,16 @@ def run_suite(key):
         result = Harness(model, confirm=confirm,
                          limits=Limits(confirmation_timeout=60,total_timeout=180)).run(export=export)
         full.append({'case':label,**result})
-        STATE['results'].append({k:v for k,v in full[-1].items() if k not in ('context','events')})
+        public_result = {k:v for k,v in full[-1].items() if k not in ('context','events')}
+        public_result['errors'] = [e['message'] for e in result['events'] if e['event'] == 'error']
+        STATE['results'].append(public_result)
         EVIDENCE.mkdir(parents=True, exist_ok=True)
         (EVIDENCE/'cloud-suite.json').write_text(json.dumps(full,ensure_ascii=False,indent=2),encoding='utf-8')
         if result['status'] not in ('SUCCESS','USER_DENIED'):
             break
     model.key = ''
     STATE['running'] = False
-    STATE['message'] = '运行结束，证据已保存到 docs/evidence/exp6/cloud-suite.json'
+    STATE['message'] = ('运行结束：' + full[-1]['status'] + '。证据已保存；密钥已从模型对象清空。')
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
