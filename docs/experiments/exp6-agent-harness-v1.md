@@ -214,9 +214,7 @@ cloud-suite.json保存最近一次真实运行；各task_id.json和.jsonl保留�
 | docs/evidence/exp6/ | 直测、回归、真实与模拟日志 |
 | docs/experiments/exp6-agent-harness-v1.md | 本报告Markdown版本 |
 
-本实验代码对应Commit：待提交：当前环境无法写入Git元数据
-
-已核对旧HEAD为2ca7b62a4bdb0a2ca64a3efa0405511d9a5adb99，它是实验五报告提交，不能作为实验六Commit。当前实验六文件在本地，Git索引写入被系统权限拒绝，尚未推送。须在GitHub Desktop提交本次文件并Push，再将实际Commit编号补入报告。
+本实验代码对应Commit：39117db7ba4155685022153066e9b4dae8cc6272
 
 ## 提交前核对
 
