@@ -158,6 +158,7 @@ class MainWindow(QMainWindow):
             ("读取最近棋局", self.load_game),
             ("保存当前棋局", self.save_game),
             ("结束并复盘", self.finish_game),
+            ("象棋知识问答", self.open_knowledge),
         ):
             button = QPushButton(text)
             button.setObjectName("secondary_button")
@@ -181,6 +182,14 @@ class MainWindow(QMainWindow):
         wrapper = QWidget()
         wrapper.setLayout(panel)
         return wrapper
+
+    def open_knowledge(self):
+        from app.exp8_qa import KnowledgeDialog
+
+        if not hasattr(self, "knowledge_dialog"):
+            self.knowledge_dialog = KnowledgeDialog(self)
+        self.knowledge_dialog.show()
+        self.knowledge_dialog.raise_()
 
     @staticmethod
     def initial_board():
