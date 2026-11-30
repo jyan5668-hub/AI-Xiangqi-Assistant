@@ -32,11 +32,16 @@ def ask(question, mode="cloud", *, model_factory=make_model):
         if not matches:
             result.update(status="insufficient", answer="资料不足。请补充问题或查阅象棋规则。")
             return result
+        if mode == "offline":
+            chunk = matches[0].chunk
+            result.update(status="ok", answer=chunk.text, sources=[chunk.chunk_id])
+            return result
         prompt = PROMPT.format(question=question, context=build_context(matches))
         result["prompt"] = prompt
         model = model_factory(mode)
         result["calls"] = 1
         answer = model.answer(question, prompt, matches)
+        result["raw_answer"] = answer if isinstance(answer, str) else None
         cited = list(dict.fromkeys(re.findall(r"\[来源:\s*(K-\d+)\]", answer))) if isinstance(answer, str) else []
         allowed = {m.chunk.chunk_id for m in matches}
         if isinstance(answer, str) and answer.strip().startswith("资料不足"):
