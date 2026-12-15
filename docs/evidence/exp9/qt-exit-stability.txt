@@ -1,0 +1,37 @@
+Windows Qt exit retest. Command: python -m pytest -q tests/test_exp8_qa.py
+.............                                                            [100%]
+13 passed in 0.40s
+Run 1 process exit: 0
+.............                                                            [100%]
+13 passed in 0.37s
+Run 2 process exit: 0
+.............                                                            [100%]
+13 passed in 0.37s
+Run 3 process exit: 0
+.............                                                            [100%]
+13 passed in 0.37s
+Run 4 process exit: 0
+.............                                                            [100%]
+13 passed in 0.40s
+Run 5 process exit: 0
+.............                                                            [100%]
+13 passed in 0.36s
+Run 6 process exit: 0
+.............                                                            [100%]
+13 passed in 0.38s
+Run 7 process exit: 0
+.............                                                            [100%]
+13 passed in 0.35s
+Run 8 process exit: 0
+.............                                                            [100%]
+13 passed in 0.40s
+Run 9 process exit: 0
+.............                                                            [100%]
+13 passed in 0.42s
+Run 10 process exit: 0
+.............                                                            [100%]
+13 passed in 0.38s
+Run 11 process exit: 0
+.............                                                            [100%]
+13 passed in 0.42s
+Run 12 process exit: 0

@@ -78,3 +78,6 @@ git push
 **文件名含中文：**Git 可以正常保存；若命令行显示乱码，优先以 `git ls-tree` 或网页文件列表为准。  
 **不想上传构建产物：**将 `*.pdf`、`work/` 和临时渲染图片写入 `.gitignore`；本实验报告 PDF 若老师要求仓库留存，则不要忽略最终 PDF。
 
+## 实验 9 · Harness 可靠性评测
+
+实验 9 的固定测试集、三版结果和复跑方法见 [实验 9 运行说明](docs/experiments/exp9/README.md)。

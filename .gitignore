@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 data/games.json
+data/qa-notes/
 logs/*.log
 output/
 tmp/
