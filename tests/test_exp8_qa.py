@@ -136,3 +136,28 @@ def test_E09_new_window(dialog):
     assert reopened.status.text() == "等待输入" and not reopened.answer.toPlainText()
     assert len(list(dialog.notes.glob("*.json"))) == 1
     reopened.close()
+
+
+def test_exp9_unrelated_question_with_common_terms(dialog):
+    submit(dialog, "电脑上的照片保存在哪里？")
+    assert "资料不足" in dialog.answer.toPlainText()
+    assert not dialog.sources.text() and not dialog.save.isEnabled()
+
+
+def test_exp9_two_subjects_and_saved_sources(dialog):
+    submit(dialog, "红兵过河后怎么走？棋局保存在哪里？")
+    answer = dialog.answer.toPlainText()
+    assert "左右横向移动一格" in answer and "data/games.json" in answer
+    assert "K-002、K-003" in dialog.sources.text()
+    dialog.save.click()
+    files = list(dialog.notes.glob("*.json"))
+    assert len(files) == 1
+    note = json.loads(files[0].read_text(encoding="utf-8"))
+    assert note["original"] == answer and note["sources"] == ["K-002", "K-003"]
+
+
+def test_exp9_incomplete_combined_question_is_not_saveable(dialog):
+    submit(dialog, "棋局保存在哪里？天气如何？")
+    assert "资料不足" in dialog.answer.toPlainText()
+    assert "data/games.json" not in dialog.answer.toPlainText()
+    assert not dialog.sources.text() and not dialog.save.isEnabled()

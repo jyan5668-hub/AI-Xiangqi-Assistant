@@ -5,7 +5,7 @@ import re
 from time import perf_counter
 
 from app.exp5_rag import build_context, load_documents, make_model, retrieve, split_documents
-from app.exp9_retrieval import retrieve_scoped
+from app.exp9_retrieval import retrieve_parts
 
 TOP_K = 3
 PROMPT = """仅依据资料回答用户问题。资料不足时回答“资料不足”。
@@ -27,20 +27,27 @@ def ask(question, mode="cloud", *, model_factory=make_model):
             return result
         chunks = split_documents(load_documents())
         if mode == "offline":
-            matches, trace = retrieve_scoped(question, chunks, TOP_K)
-            result["retrieval_trace"] = [trace]
+            matches, selected, traces, complete = retrieve_parts(question, chunks, TOP_K)
+            result["retrieval_trace"] = traces
         else:
             matches = retrieve(question, chunks, TOP_K)
         result["retrieved"] = [
             dict(id=m.chunk.chunk_id, heading=m.chunk.heading, source=m.chunk.source,
                  score=m.score, text=m.chunk.text) for m in matches
         ]
+        if mode == "offline":
+            if not complete:
+                message = "资料不足。请拆分问题，或补充相关象棋主题后再试。" if len(traces) > 1 else "资料不足。请补充问题或查阅象棋规则。"
+                result.update(status="insufficient", answer=message)
+                return result
+            if len(selected) == 1:
+                answer = selected[0].text
+            else:
+                answer = "\n\n".join(f"[来源: {chunk.chunk_id}]\n{chunk.text}" for chunk in selected)
+            result.update(status="ok", answer=answer, sources=[chunk.chunk_id for chunk in selected])
+            return result
         if not matches:
             result.update(status="insufficient", answer="资料不足。请补充问题或查阅象棋规则。")
-            return result
-        if mode == "offline":
-            chunk = matches[0].chunk
-            result.update(status="ok", answer=chunk.text, sources=[chunk.chunk_id])
             return result
         prompt = PROMPT.format(question=question, context=build_context(matches))
         result["prompt"] = prompt

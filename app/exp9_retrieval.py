@@ -19,6 +19,7 @@ TOPIC_PATTERNS = {
         r"(?:资料|上下文|模型|相关性|top.?k).*(?:检索|片段|来源编号|引用)", re.I,
     ),
 }
+QUESTION_BREAK = re.compile(r"[？?；;。！!\r\n]+|[，,]\s*(?:另外|同时)[，,\s]*")
 
 
 def retrieve_scoped(question, chunks, top_k):
@@ -36,3 +37,21 @@ def retrieve_scoped(question, chunks, top_k):
         "accepted": [item.chunk.chunk_id for item in matches],
     }
     return matches, trace
+
+
+def retrieve_parts(question, chunks, top_k):
+    """Retrieve each explicit subquestion and deduplicate its selected excerpt."""
+    parts = [piece.strip() for piece in QUESTION_BREAK.split(question) if piece.strip()]
+    selected = {}
+    retrieved = {}
+    traces = []
+    for part in parts:
+        matches, trace = retrieve_scoped(part, chunks, top_k)
+        traces.append(trace)
+        for match in matches:
+            retrieved.setdefault(match.chunk.chunk_id, match)
+        if matches:
+            first = matches[0].chunk
+            selected.setdefault(first.chunk_id, first)
+    complete = bool(parts) and all(trace["accepted"] for trace in traces)
+    return list(retrieved.values()), list(selected.values()), traces, complete
