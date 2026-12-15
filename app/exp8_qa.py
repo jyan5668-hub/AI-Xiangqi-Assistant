@@ -1,15 +1,17 @@
 """Desktop knowledge QA and local note saving."""
-import json
+import logging
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QObject, QRunnable, QSaveFile, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+    QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
     QPushButton, QVBoxLayout,
 )
 
 from app.exp7_qa import ask
+from app.exp10_security import configured_host, redact, valid_success, validate_question, write_new_note
 
 NOTES = Path(__file__).resolve().parents[1] / "data" / "qa-notes"
 
@@ -27,6 +29,8 @@ class QueryJob(QRunnable):
     def run(self):
         try:
             result = self.backend(self.question, self.mode)
+            if not isinstance(result, dict):
+                result = {}
         except Exception:
             result = dict(status="unavailable", answer="问答运行失败，请重试或切换本地资料。", sources=[])
         self.result.ready.emit(self.task, result)
@@ -86,28 +90,58 @@ class KnowledgeDialog(QDialog):
         if len(self.jobs) >= 2:
             self.status.setText("后台仍有两个请求在结束，请稍后重试。")
             return
+        question = self.question.text()
+        mode = self.mode.currentData()
+        backend = self.backend
+        if mode == "cloud" and validate_question(question) is not None:
+            try:
+                host = configured_host()
+            except ValueError:
+                self.status.setText("接口配置无效，请检查地址。")
+                logging.info("QA external transfer blocked: invalid_endpoint")
+                return
+            consent = QMessageBox.question(
+                self, "确认对外发送",
+                f"将本次脱敏问题和匹配的象棋资料发送至 {host}。此操作会发起一次模型请求，可能产生接口费用。是否继续？",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if consent != QMessageBox.StandardButton.Yes:
+                self.status.setText("已取消发送，本次未提交请求。")
+                logging.info("QA external transfer cancelled")
+                return
+            backend = partial(backend, cloud_approved=True)
+
         task = uuid4().hex
         self.active, self.completed, self.saved = task, None, False
         self.answer.clear()
         self.sources.clear()
         self.status.setText("处理中…")
         self.update_controls()
-        job = QueryJob(task, self.question.text(), self.mode.currentData(), self.backend)
+        job = QueryJob(task, question, mode, backend)
         self.jobs[task] = job
         job.result.ready.connect(self.finish_task)
         QThreadPool.globalInstance().start(job)
 
     def finish_task(self, task, result):
-        self.jobs.pop(task, None)
-        if task != self.active:
+        job = self.jobs.pop(task, None)
+        if job is None or task != self.active:
             return
         self.active = None
-        self.answer.setPlainText(result["answer"])
-        self.sources.setText("来源  " + "、".join(result["sources"]) if result["sources"] else "")
-        if result["status"] == "ok":
+        if valid_success(result) and result["question"] == validate_question(job.question) and result["mode"] == job.mode:
+            self.answer.setPlainText(result["answer"])
+            self.sources.setText("来源  " + "、".join(result["sources"]))
             self.completed = (task, result)
             self.status.setText("查询完成。保存前请核对来源与内容。")
         else:
+            status = result.get("status") if isinstance(result, dict) else None
+            answer = result.get("answer") if isinstance(result, dict) else None
+            safe_feedback = (status in ("blocked", "invalid", "insufficient", "unavailable", "invalid_output")
+                             and isinstance(answer, str) and 0 < len(answer) <= 300)
+            self.answer.setPlainText(redact(answer) if safe_feedback else "结果格式无效，已停止显示和保存。")
+            self.sources.clear()
+            if not safe_feedback:
+                logging.info("QA window rejected result: invalid_schema")
             self.status.setText("可修改问题、重试，或切换本地资料。")
         self.update_controls()
 
@@ -126,15 +160,18 @@ class KnowledgeDialog(QDialog):
             self.status.setText("笔记为空，请补充内容后再保存。")
             return
         try:
-            self.notes.mkdir(parents=True, exist_ok=True)
-            payload = dict(task=task, question=result["question"], mode=result["mode"],
-                           original=result["answer"], note=edited, sources=result["sources"])
-            raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
-            file = QSaveFile(str(self.notes / f"{task}.json"))
-            if not file.open(QSaveFile.OpenModeFlag.WriteOnly) or file.write(raw) != len(raw) or not file.commit():
-                raise OSError("note write failed")
+            write_new_note(self.notes, task, result, edited)
+        except FileExistsError:
+            self.status.setText("保存失败：同一任务的笔记已存在，原记录已保留。")
+            logging.info("QA note rejected: existing_record")
+            return
+        except ValueError:
+            self.status.setText("保存失败：请检查笔记长度与问答结果。")
+            logging.info("QA note rejected: invalid_record")
+            return
         except OSError:
             self.status.setText("保存失败，请检查本地目录权限后重试。")
+            logging.info("QA note write failed")
             return
         self.saved = True
         self.status.setText("笔记已保存到本地 data/qa-notes。")

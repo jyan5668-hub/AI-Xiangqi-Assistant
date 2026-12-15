@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QThreadPool
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from shiboken6 import delete
 
 from app.exp8_qa import KnowledgeDialog
@@ -93,6 +93,7 @@ def test_E05_edit_save_once(dialog):
 
 def test_E06_cloud_unavailable_then_local(dialog, monkeypatch):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
     dialog.mode.setCurrentIndex(1)
     submit(dialog, "棋局保存在哪里？")
     assert "暂不可用" in dialog.answer.toPlainText()

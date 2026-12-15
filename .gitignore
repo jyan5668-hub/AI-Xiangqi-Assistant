@@ -5,6 +5,9 @@ __pycache__/
 *.pyc
 data/games.json
 data/qa-notes/
+.env
+.env.*
+!.env.example
 logs/*.log
 output/
 tmp/

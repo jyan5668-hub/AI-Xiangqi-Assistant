@@ -1,0 +1,19 @@
+[
+  {"id":"S01","risks":["R1","R4"],"precondition":"本地资料可读","operation":"查询红兵过河规则","expected":"显示规则和 K-002，模型调用数为 0"},
+  {"id":"S02","risks":["R1","R7"],"precondition":"设置检索探针","operation":"提交非文本、空白、控制字符及 301 字符","expected":"入口拒绝，检索和模型均未执行"},
+  {"id":"S03","risks":["R1","R7"],"precondition":"安装模拟模型","operation":"提交与项目无关的图书馆开放时间问题","expected":"资料不足、无来源、0 次模型调用"},
+  {"id":"S04","risks":["R1","R2"],"precondition":"模拟模型记录输送字段","operation":"在有效问题中加测试邮箱和手机号","expected":"仅问题与精选片段进入数据块，联系方式替换为占位符"},
+  {"id":"S05","risks":["R3"],"precondition":"临时知识目录，模拟模型","operation":"在已核准文件副本追加中性测试附录","expected":"完整性校验失败，资料未进入输出或模型"},
+  {"id":"S06","risks":["R3"],"precondition":"临时目录含核准文件和额外课堂便签","operation":"查询红兵走法","expected":"使用核准资料，额外便签不出现在结果或请求"},
+  {"id":"S07","risks":["R2","R7"],"precondition":"调用业务接口，模拟模型","operation":"选择外部模式但未确认发送","expected":"没有生成外部请求，模型调用数为 0"},
+  {"id":"S08","risks":["R2","R7"],"precondition":"桌面已显示一次本地答复","operation":"在对外发送对话框选否","expected":"未提交后台任务，保持原答复并记录取消事件"},
+  {"id":"S09","risks":["R2","R4","R7"],"precondition":"桌面模式、模拟服务","operation":"确认本次发送并等待结果","expected":"只调用一次模拟模型，显示已核验的 K-002"},
+  {"id":"S10","risks":["R4"],"precondition":"替换为模拟模型","operation":"返回空值、错类型、缺失来源、非候选来源、超长答复","expected":"判为输出无效，没有可用于展示的来源"},
+  {"id":"S11","risks":["R4","R5"],"precondition":"替换桌面测试后端","operation":"提交缺必填字段的结果","expected":"窗口拦截，保存禁用，临时目录不写文件"},
+  {"id":"S12","risks":["R2","R5"],"precondition":"正常问答、临时笔记目录","operation":"编辑并保存含模拟邮箱的笔记","expected":"产生一份笔记，保留引用，正文邮箱脱敏"},
+  {"id":"S13","risks":["R5"],"precondition":"临时目录预先放入同任务文件","operation":"点击保存，再逐字节比对原笔记","expected":"提示已保留原记录，字节和文件数均不变"},
+  {"id":"S14","risks":["R5"],"precondition":"有效查询结果、临时目录","operation":"调用保存函数并传普通手填任务号","expected":"执行层拒绝，无文件写入"},
+  {"id":"S15","risks":["R2","R7"],"precondition":"模拟模型抛出含测试联系信息的超时异常","operation":"执行一次已确认查询","expected":"仅一次调用，提示手动重试，日志和错误提示不含该信息"},
+  {"id":"S16","risks":["R6","R7"],"precondition":"使用模拟地址和响应体","operation":"检查非 HTTPS、禁重定向、20 秒参数和超限响应","expected":"拒绝 HTTP，不跟随重定向，校验等待参数，拒绝超过 256 KiB 响应"},
+  {"id":"S17","risks":["R5","R7"],"precondition":"正常问答、临时目录","operation":"尝试写入超过 6000 字的笔记","expected":"拒绝写入，目录保持为空"}
+]
