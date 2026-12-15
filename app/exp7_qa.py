@@ -5,6 +5,7 @@ import re
 from time import perf_counter
 
 from app.exp5_rag import build_context, load_documents, make_model, retrieve, split_documents
+from app.exp9_retrieval import retrieve_scoped
 
 TOP_K = 3
 PROMPT = """仅依据资料回答用户问题。资料不足时回答“资料不足”。
@@ -24,7 +25,12 @@ def ask(question, mode="cloud", *, model_factory=make_model):
         if not 1 <= len(question) <= 300:
             result["answer"] = "请输入 1 至 300 个字符的问题。"
             return result
-        matches = retrieve(question, split_documents(load_documents()), TOP_K)
+        chunks = split_documents(load_documents())
+        if mode == "offline":
+            matches, trace = retrieve_scoped(question, chunks, TOP_K)
+            result["retrieval_trace"] = [trace]
+        else:
+            matches = retrieve(question, chunks, TOP_K)
         result["retrieved"] = [
             dict(id=m.chunk.chunk_id, heading=m.chunk.heading, source=m.chunk.source,
                  score=m.score, text=m.chunk.text) for m in matches
