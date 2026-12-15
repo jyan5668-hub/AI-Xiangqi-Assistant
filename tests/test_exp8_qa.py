@@ -7,19 +7,28 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import QApplication
+from shiboken6 import delete
 
 from app.exp8_qa import KnowledgeDialog
 from app.main import MainWindow
 
 
 @pytest.fixture
-def dialog(tmp_path):
-    app = QApplication.instance() or QApplication([])
+def dialog(tmp_path, qt_app):
     window = KnowledgeDialog(notes=tmp_path)
     yield window
     window.close()
     assert wait_for(lambda: not window.jobs)
+    assert QThreadPool.globalInstance().waitForDone(2000)
+    # Destroy the window on the Qt thread while the session application is alive.
+    delete(window)
+
+
+@pytest.fixture(scope="session")
+def qt_app():
+    return QApplication.instance() or QApplication([])
 
 
 def wait_for(check):
@@ -41,12 +50,15 @@ def submit(dialog, text):
 
 def test_E01_main_entry(dialog):
     main = MainWindow()
-    main.show()
-    from PySide6.QtWidgets import QPushButton
-    next(b for b in main.findChildren(QPushButton) if b.text() == "象棋知识问答").click()
-    assert main.knowledge_dialog.isVisible()
-    main.knowledge_dialog.close()
-    main.close()
+    try:
+        main.show()
+        from PySide6.QtWidgets import QPushButton
+        next(b for b in main.findChildren(QPushButton) if b.text() == "象棋知识问答").click()
+        assert main.knowledge_dialog.isVisible()
+        main.knowledge_dialog.close()
+    finally:
+        main.close()
+        delete(main)
 
 
 def test_E02_result_and_source(dialog):
@@ -133,9 +145,12 @@ def test_E09_new_window(dialog):
     submit(dialog, "棋局保存在哪里？")
     dialog.save.click()
     reopened = KnowledgeDialog(notes=dialog.notes)
-    assert reopened.status.text() == "等待输入" and not reopened.answer.toPlainText()
-    assert len(list(dialog.notes.glob("*.json"))) == 1
-    reopened.close()
+    try:
+        assert reopened.status.text() == "等待输入" and not reopened.answer.toPlainText()
+        assert len(list(dialog.notes.glob("*.json"))) == 1
+    finally:
+        reopened.close()
+        delete(reopened)
 
 
 def test_exp9_unrelated_question_with_common_terms(dialog):
@@ -161,3 +176,28 @@ def test_exp9_incomplete_combined_question_is_not_saveable(dialog):
     assert "资料不足" in dialog.answer.toPlainText()
     assert "data/games.json" not in dialog.answer.toPlainText()
     assert not dialog.sources.text() and not dialog.save.isEnabled()
+
+
+def test_exp9_close_while_waiting_discards_finished_job(dialog):
+    started = threading.Event()
+    release = threading.Event()
+    backend = dialog.backend
+
+    def delayed(question, mode):
+        started.set()
+        release.wait(3)
+        return backend(question, mode)
+
+    dialog.backend = delayed
+    dialog.show()
+    try:
+        dialog.question.setText("棋局保存在哪里？")
+        dialog.submit.click()
+        assert started.wait(2) and dialog.active is not None
+        dialog.close()
+        assert dialog.active is None and not dialog.isVisible()
+        release.set()
+        assert wait_for(lambda: not dialog.jobs)
+        assert not dialog.answer.toPlainText() and not dialog.sources.text()
+    finally:
+        release.set()
