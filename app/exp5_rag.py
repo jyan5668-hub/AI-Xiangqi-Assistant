@@ -173,11 +173,14 @@ class OfflineDemoModel:
 class OpenAICompatibleModel:
     """调用 OpenAI Chat Completions 兼容接口；不保存 API Key。"""
 
-    def __init__(self, api_key: str, model: str, endpoint: str, timeout: float = 20.0):
+    def __init__(self, api_key: str, model: str, endpoint: str, timeout: float = 20.0, *,
+                 opener=None, max_response_bytes=None):
         self.api_key = api_key
         self.name = model
         self.endpoint = endpoint.rstrip("/")
         self.timeout = timeout
+        self.opener = opener
+        self.max_response_bytes = max_response_bytes
 
     def answer(self, question: str, prompt: str, results: list[Retrieval] | None = None) -> str:
         body = json.dumps(
@@ -198,10 +201,15 @@ class OpenAICompatibleModel:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
+            open_request = self.opener or urllib.request.urlopen
+            with open_request(request, timeout=self.timeout) as response:
+                limit = self.max_response_bytes
+                raw = response.read(limit + 1) if limit is not None else response.read()
+                if limit is not None and len(raw) > limit:
+                    raise RuntimeError("response_size_limit")
+                payload = json.loads(raw.decode("utf-8"))
             return payload["choices"][0]["message"]["content"]
-        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"模型调用失败：{exc}") from exc
 
 

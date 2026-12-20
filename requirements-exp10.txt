@@ -1,0 +1,2 @@
+# Verified experiment environment, including tests
+-r requirements-dev.txt

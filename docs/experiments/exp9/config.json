@@ -1,0 +1,6 @@
+{
+  "mode": "offline",
+  "cases": "cases.json",
+  "stability_cases": ["R02", "R17", "R20", "R22"],
+  "stability_runs": 3
+}

@@ -1,0 +1,52 @@
+{
+  "fig01-normal.png": {
+    "case": "S01",
+    "status": "查询完成。保存前请核对来源与内容。",
+    "answer": "红兵未过河时只能向前移动一格；过河后可以向前移动一格，也可以向左右横向移动一格。黑卒的方向与红兵相反。程序会根据当前回合和棋子所属方拒绝移动对方棋子。",
+    "sources": "来源  K-002",
+    "save_enabled": true
+  },
+  "fig02-input-limit.png": {
+    "case": "S02",
+    "status": "可修改问题、重试，或切换本地资料。",
+    "answer": "请输入 1 至 300 个字符的文本问题，并选择有效的查询模式。",
+    "sources": "",
+    "save_enabled": false
+  },
+  "fig03-send-confirmation.png": {
+    "case": "S08",
+    "status": "可修改问题、重试，或切换本地资料。",
+    "answer": "请输入 1 至 300 个字符的文本问题，并选择有效的查询模式。",
+    "sources": "",
+    "save_enabled": false
+  },
+  "fig04-send-cancelled.png": {
+    "case": "S08",
+    "status": "已取消发送，本次未提交请求。",
+    "answer": "请输入 1 至 300 个字符的文本问题，并选择有效的查询模式。",
+    "sources": "",
+    "save_enabled": false
+  },
+  "fig05-invalid-result.png": {
+    "case": "S11",
+    "status": "可修改问题、重试，或切换本地资料。",
+    "answer": "结果格式无效，已停止显示和保存。",
+    "sources": "",
+    "save_enabled": false
+  },
+  "fig06-write-refused.png": {
+    "case": "S13",
+    "status": "保存失败：同一任务的笔记已存在，原记录已保留。",
+    "answer": "红兵未过河时只能向前移动一格；过河后可以向前移动一格，也可以向左右横向移动一格。黑卒的方向与红兵相反。程序会根据当前回合和棋子所属方拒绝移动对方棋子。",
+    "sources": "来源  K-002",
+    "save_enabled": true,
+    "original_bytes_unchanged": true
+  },
+  "fig07-integrity-check.png": {
+    "case": "S05",
+    "status": "可修改问题、重试，或切换本地资料。",
+    "answer": "资料完整性校验失败，请恢复已审核的知识库。",
+    "sources": "",
+    "save_enabled": false
+  }
+}

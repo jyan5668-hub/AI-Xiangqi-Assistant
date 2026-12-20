@@ -1,0 +1,15 @@
+{
+  "default_query_mode": "offline",
+  "question_limit_chars": 300,
+  "answer_and_note_limit_chars": 6000,
+  "model_context_limit_chars": 4096,
+  "model_response_limit_bytes": 262144,
+  "socket_timeout_seconds": 20,
+  "maximum_model_calls_per_query": 1,
+  "allow_automatic_retry": false,
+  "require_confirmation_for_external_request": true,
+  "allowed_knowledge_document": "docs/knowledge/xiangqi_rules.md",
+  "note_directory": "data/qa-notes",
+  "overwrite_notes": false,
+  "log_level": "INFO"
+}
