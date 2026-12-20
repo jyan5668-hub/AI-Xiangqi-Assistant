@@ -74,4 +74,4 @@
 
 仓库：https://github.com/jyan5668-hub/AI-Xiangqi-Assistant
 
-最终版本提交：https://github.com/jyan5668-hub/AI-Xiangqi-Assistant/commit/8a66ddde7c6bf42ff66a61f0b6ecaa8aefa135eb
+最终版本源码与证据：https://github.com/jyan5668-hub/AI-Xiangqi-Assistant/tree/main
