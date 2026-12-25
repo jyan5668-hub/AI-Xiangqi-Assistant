@@ -45,6 +45,8 @@ class MainWindow(QMainWindow):
         self.sides = self.initial_sides()
         self.selected = None
         self.moves = []
+        self.game_over = False
+        self.winner = None
         self.status_label = QLabel("准备开始一局新的对弈")
         self.turn_label = QLabel("红方回合")
         self.board_buttons = []
@@ -68,6 +70,7 @@ class MainWindow(QMainWindow):
         footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
         root.addWidget(footer)
         self.apply_styles()
+        self.refresh_board()
 
     def build_header(self):
         header = QFrame()
@@ -97,7 +100,7 @@ class MainWindow(QMainWindow):
         top = QHBoxLayout()
         heading = QLabel("开始一局对弈")
         heading.setObjectName("section_title")
-        hint = QLabel("点击棋子和目标位置进行操作")
+        hint = QLabel("红方红色 · 黑方蓝色 · 点击棋子和目标位置进行操作")
         hint.setObjectName("muted")
         top.addWidget(heading)
         top.addStretch()
@@ -239,12 +242,17 @@ class MainWindow(QMainWindow):
         self.sides = self.initial_sides()
         self.selected = None
         self.moves = []
+        self.game_over = False
+        self.winner = None
         self.turn_label.setText("红方回合")
         self.status_label.setText("新对弈已开始，请选择一个棋子")
         self.refresh_board()
         logging.info("start new game")
 
     def cell_clicked(self, row, col):
+        if self.game_over:
+            self.status_label.setText(f"棋局已结束：{self.winner or '和棋'}，请点击开始新对弈")
+            return
         piece = self.board[row][col]
         if self.selected is None:
             if not piece:
@@ -278,6 +286,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText(f"{moving_piece}不能这样移动，请检查走法")
             logging.warning("move rejected by piece rule piece=%s side=%s from=%s to=%s", moving_piece, side, [source_row, source_col], [row, col])
             return
+        captured_piece = self.board[row][col]
         self.board[row][col] = moving_piece
         self.board[source_row][source_col] = ""
         self.sides[row][col] = side
@@ -289,13 +298,54 @@ class MainWindow(QMainWindow):
             "time": datetime.now().isoformat(timespec="seconds"),
         })
         self.selected = None
-        self.current_turn = "黑方" if self.current_turn == "红方" else "红方"
-        self.turn_label.setText(f"{self.current_turn}回合")
-        self.status_label.setText(f"走子成功：{moving_piece} 已移动")
+        opponent = "黑方" if side == "红方" else "红方"
+        if captured_piece in {"帥", "將"}:
+            self.game_over = True
+            self.winner = side
+            self.turn_label.setText(f"{side}胜利")
+            self.status_label.setText(f"棋局结束：{side}吃掉对方将帅，{side}胜利")
+        else:
+            self.current_turn = opponent
+            self.turn_label.setText(f"{self.current_turn}回合")
+            if not self.has_legal_moves(opponent):
+                self.game_over = True
+                if self.is_in_check(opponent):
+                    self.winner = side
+                    self.turn_label.setText(f"{side}胜利")
+                    self.status_label.setText(f"将死：{opponent}无合法走法，{side}胜利")
+                else:
+                    self.winner = "和棋"
+                    self.turn_label.setText("和棋")
+                    self.status_label.setText("棋局结束：当前一方无合法走法，判为和棋")
+            elif self.is_in_check(opponent):
+                self.status_label.setText(f"走子成功：{moving_piece} 已移动，{opponent}被将军")
+            else:
+                self.status_label.setText(f"走子成功：{moving_piece} 已移动")
         logging.info("move piece=%s from=%s to=%s", moving_piece, [source_row, source_col], [row, col])
         self.refresh_board()
 
     def is_legal_move(self, piece, side, sr, sc, tr, tc):
+        """Check movement rules and reject moves that leave the general in check."""
+        if not all(isinstance(value, int) for value in (sr, sc, tr, tc)):
+            return False
+        if not (0 <= sr < 10 and 0 <= tr < 10 and 0 <= sc < 9 and 0 <= tc < 9):
+            return False
+        if self.board[sr][sc] != piece or self.sides[sr][sc] != side:
+            return False
+        if self.board[tr][tc] and self.sides[tr][tc] == side:
+            return False
+        if not self._is_pseudo_legal_move(piece, side, sr, sc, tr, tc):
+            return False
+        captured_piece, captured_side = self.board[tr][tc], self.sides[tr][tc]
+        self.board[tr][tc], self.sides[tr][tc] = piece, side
+        self.board[sr][sc], self.sides[sr][sc] = "", None
+        safe = not self.is_in_check(side)
+        self.board[sr][sc], self.sides[sr][sc] = piece, side
+        self.board[tr][tc], self.sides[tr][tc] = captured_piece, captured_side
+        return safe
+
+    def _is_pseudo_legal_move(self, piece, side, sr, sc, tr, tc):
+        """Check piece geometry without checking self-check."""
         dr, dc = tr - sr, tc - sc
         row_distance, col_distance = abs(dr), abs(dc)
         target_piece = self.board[tr][tc]
@@ -349,16 +399,64 @@ class MainWindow(QMainWindow):
             return False
         return False
 
+    def is_in_check(self, side):
+        """Return whether the side's general is missing or currently attacked."""
+        general = "帥" if side == "红方" else "將"
+        general_position = None
+        for row in range(10):
+            for col in range(9):
+                if self.board[row][col] == general and self.sides[row][col] == side:
+                    general_position = (row, col)
+                    break
+            if general_position:
+                break
+        if general_position is None:
+            return True
+        opponent = "黑方" if side == "红方" else "红方"
+        target_row, target_col = general_position
+        for row in range(10):
+            for col in range(9):
+                if self.sides[row][col] != opponent:
+                    continue
+                if self._is_pseudo_legal_move(
+                    self.board[row][col], opponent, row, col, target_row, target_col
+                ):
+                    return True
+        return False
+
+    def has_legal_moves(self, side):
+        """Return whether a side has a move that keeps its own general safe."""
+        for sr in range(10):
+            for sc in range(9):
+                if self.sides[sr][sc] != side:
+                    continue
+                piece = self.board[sr][sc]
+                for tr in range(10):
+                    for tc in range(9):
+                        if self.is_legal_move(piece, side, sr, sc, tr, tc):
+                            return True
+        return False
+
     def refresh_board(self):
         for row in range(10):
             for col in range(9):
                 button = self.board_buttons[row][col]
                 piece = self.board[row][col]
                 button.setText(piece)
+                side = self.sides[row][col]
+                # Use a clear red/blue visual language so the two sides are
+                # distinguishable at a glance during a screen recording.
+                piece_color = "#d7374a" if side == "红方" else "#2563eb" if side == "黑方" else "#64748b"
                 if (row, col) == self.selected:
-                    button.setStyleSheet("font-size: 20px; font-weight: bold; color: #762f25; background: #ffd36e; border: 3px solid #c45d3e; border-radius: 5px;")
+                    button.setStyleSheet(
+                        f"font-size: 20px; font-weight: bold; color: {piece_color}; "
+                        "background: #ffd36e; border: 3px solid #c45d3e; border-radius: 5px;"
+                    )
                 else:
-                    button.setStyleSheet("font-size: 20px; font-weight: bold; color: #762f25; background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px;")
+                    button.setStyleSheet(
+                        f"font-size: 20px; font-weight: bold; color: {piece_color}; "
+                        "background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px;"
+                    )
 
     def save_game(self):
         try:
@@ -369,6 +467,8 @@ class MainWindow(QMainWindow):
                 "moves": self.moves,
                 "board": self.board,
                 "sides": self.sides,
+                "game_over": self.game_over,
+                "winner": self.winner,
             }
             DATA_FILE.write_text(json.dumps(game_data, ensure_ascii=False, indent=2), encoding="utf-8")
             self.status_label.setText("棋局保存成功：data/games.json")
@@ -407,9 +507,17 @@ class MainWindow(QMainWindow):
             self.sides = sides
             self.moves = moves
             self.current_turn = game_data.get("current_turn", "红方")
+            self.game_over = bool(game_data.get("game_over", False))
+            self.winner = game_data.get("winner")
             self.selected = None
-            self.turn_label.setText(f"{self.current_turn}回合")
-            self.status_label.setText(f"棋局读取成功：共 {len(self.moves)} 步")
+            self.turn_label.setText(
+                f"{self.winner}胜利" if self.game_over and self.winner not in {None, "和棋"}
+                else "和棋" if self.game_over else f"{self.current_turn}回合"
+            )
+            self.status_label.setText(
+                f"棋局读取成功：共 {len(self.moves)} 步，结果为{self.winner}"
+                if self.game_over else f"棋局读取成功：共 {len(self.moves)} 步"
+            )
             logging.info("load game successfully moves=%s", len(self.moves))
             self.refresh_board()
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
@@ -417,7 +525,14 @@ class MainWindow(QMainWindow):
             logging.exception("load game failed")
 
     def finish_game(self):
-        self.status_label.setText(f"复盘已生成：本局共 {len(self.moves)} 步，可继续练习")
+        if self.game_over:
+            self.status_label.setText(
+                f"复盘已生成：{self.winner or '和棋'}，本局共 {len(self.moves)} 步，可开始新对弈"
+            )
+        else:
+            self.status_label.setText(
+                f"复盘已生成：本局共 {len(self.moves)} 步，棋局尚未结束，可继续练习"
+            )
         logging.info("finish game moves=%s", len(self.moves))
 
     @staticmethod
@@ -434,7 +549,7 @@ class MainWindow(QMainWindow):
             QLabel#turn { color: #b24b32; background: #fff1eb; border-radius: 10px; padding: 10px; font-size: 16px; font-weight: 700; }
             QLabel#status { color: #536771; background: #f5f8fa; border-radius: 10px; padding: 12px; font-size: 13px; }
             QFrame#board_frame { background: #e9bf7a; border: 5px solid #9b5a31; border-radius: 12px; }
-            QPushButton#piece_button { color: #762f25; background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px; }
+            QPushButton#piece_button { color: #2563eb; background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px; }
             QPushButton#piece_button:hover { background: #ffe5ad; }
             QPushButton#primary_button { color: white; background: #c45d3e; border: none; border-radius: 9px; padding: 12px; font-size: 14px; font-weight: 700; }
             QPushButton#primary_button:hover { background: #a94d33; }
