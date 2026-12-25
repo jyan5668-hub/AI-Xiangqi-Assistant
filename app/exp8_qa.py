@@ -11,8 +11,9 @@ from PySide6.QtWidgets import (
     QPushButton, QVBoxLayout,
 )
 
+from app.exp5_rag import OpenAICompatibleModel
 from app.exp7_qa import ask
-from app.exp10_security import configured_host, redact, valid_success, validate_question, write_new_note
+from app.exp10_security import redact, valid_success, validated_endpoint, validate_question, write_new_note
 
 NOTES = Path(__file__).resolve().parents[1] / "data" / "qa-notes"
 
@@ -64,6 +65,21 @@ class KnowledgeDialog(QDialog):
         for widget in (self.mode, self.submit, self.cancel, self.save):
             actions.addWidget(widget)
         layout.addLayout(actions)
+        cloud_hint = QLabel("云端配置（只在本机内存中使用，不会保存）")
+        cloud_hint.setStyleSheet("color:#6b7b8c;font-size:12px;")
+        layout.addWidget(cloud_hint)
+        endpoint_row = QHBoxLayout()
+        self.endpoint = QLineEdit(os.getenv("LLM_ENDPOINT", "https://api.deepseek.com/v1"))
+        self.endpoint.setPlaceholderText("接口地址，例如 https://api.deepseek.com/v1")
+        self.model_name = QLineEdit(os.getenv("LLM_MODEL", "deepseek-chat"))
+        self.model_name.setPlaceholderText("模型名，例如 deepseek-chat")
+        self.api_key = QLineEdit()
+        self.api_key.setPlaceholderText("DeepSeek API Key，仅本次运行使用")
+        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        endpoint_row.addWidget(self.endpoint, 2)
+        endpoint_row.addWidget(self.model_name, 1)
+        endpoint_row.addWidget(self.api_key, 2)
+        layout.addLayout(endpoint_row)
         self.status = QLabel("等待输入")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -94,15 +110,18 @@ class KnowledgeDialog(QDialog):
         question = self.question.text()
         mode = self.mode.currentData()
         backend = self.backend
-        if mode == "cloud" and self.backend is ask and not os.getenv("LLM_API_KEY", "").strip():
-            self.status.setText("云端 AI 暂不可用，尚未配置 API 密钥。请先设置 LLM_API_KEY，或切换到本地资料模式。")
-            self.answer.setPlainText("云端查询暂不可用。当前电脑没有检测到 LLM_API_KEY，查询未发送。")
+        api_key = self.api_key.text().strip() or os.getenv("LLM_API_KEY", "").strip()
+        endpoint = self.endpoint.text().strip() or "https://api.deepseek.com/v1"
+        model_name = self.model_name.text().strip() or "deepseek-chat"
+        if mode == "cloud" and self.backend is ask and not api_key:
+            self.status.setText("云端 AI 暂不可用，尚未配置 API 密钥。请在上方输入，或切换到本地资料模式。")
+            self.answer.setPlainText("云端查询暂不可用。当前未检测到 API Key，查询未发送。")
             self.sources.clear()
             self.update_controls()
             return
         if mode == "cloud" and validate_question(question) is not None:
             try:
-                host = configured_host()
+                host = validated_endpoint(endpoint).hostname
             except ValueError:
                 self.status.setText("接口配置无效，请检查地址。")
                 logging.info("QA external transfer blocked: invalid_endpoint")
@@ -117,7 +136,12 @@ class KnowledgeDialog(QDialog):
                 self.status.setText("已取消发送，本次未提交请求。")
                 logging.info("QA external transfer cancelled")
                 return
-            backend = partial(backend, cloud_approved=True)
+            if self.backend is ask:
+                def model_factory(_mode):
+                    return OpenAICompatibleModel(api_key, model_name, endpoint, timeout=20)
+                backend = partial(backend, cloud_approved=True, model_factory=model_factory)
+            else:
+                backend = partial(backend, cloud_approved=True)
 
         task = uuid4().hex
         self.active, self.completed, self.saved = task, None, False

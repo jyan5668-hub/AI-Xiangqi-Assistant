@@ -43,6 +43,8 @@
 
 本地资料模式不要求 API 密钥。若要使用可选的兼容接口，在本机 PowerShell 当前会话设置地址、模型名和密钥，再启动应用。请勿把密钥提交到 Git、截图或聊天中。
 
+也可以在“象棋知识问答”窗口的云端配置栏中输入接口地址、模型名和 API Key。密钥只在当前进程内存中使用，不会写入项目文件。
+
     $env:LLM_ENDPOINT = "https://api.deepseek.com/v1"
     $env:LLM_MODEL = "deepseek-chat"
     $env:LLM_API_KEY = "在本机粘贴自己的密钥"
