@@ -4,8 +4,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -33,9 +33,120 @@ logging.basicConfig(
 )
 
 
+class PieceButton(QPushButton):
+    """A round, board-game style piece rendered independently of native button chrome."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.piece = ""
+        self.side = None
+        self.selected = False
+        self.hovered = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFlat(True)
+
+    def set_piece(self, piece, side, selected=False):
+        self.piece = piece or ""
+        self.side = side
+        self.selected = selected
+        # Keep the semantic text and color in the widget for accessibility and
+        # existing regression checks. The custom painter draws the visible disc.
+        self.setText(self.piece)
+        color = "#d7374a" if side == "红方" else "#2563eb" if side == "黑方" else "#64748b"
+        self.setStyleSheet(f"color: {color}; background: transparent; border: none;")
+        self.setAccessibleName(self.piece or "空位")
+        self.update()
+
+    def enterEvent(self, event):
+        self.hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        center = self.rect().center()
+        radius = max(16, min(self.width(), self.height()) // 2 - 6)
+        if not self.piece:
+            painter.setPen(QPen(QColor("#9d633d"), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(center, 2, 2)
+            return
+
+        shadow_center = center + QPoint(2, 3)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#6b4029"))
+        painter.drawEllipse(shadow_center, radius, radius)
+
+        if self.selected:
+            painter.setBrush(QColor("#ffe39a"))
+            painter.setPen(QPen(QColor("#fff5cb"), 3))
+            painter.drawEllipse(center, radius + 2, radius + 2)
+
+        side_color = QColor("#d43f50" if self.side == "红方" else "#2b72d5")
+        gradient = QLinearGradient(0, center.y() - radius, 0, center.y() + radius)
+        gradient.setColorAt(0, QColor("#fffaf0"))
+        gradient.setColorAt(1, QColor("#f0d6a2"))
+        painter.setBrush(gradient)
+        painter.setPen(QPen(side_color, 2))
+        painter.drawEllipse(center, radius, radius)
+        painter.setPen(QPen(QColor("#d6a262"), 1))
+        painter.drawEllipse(center, radius - 5, radius - 5)
+
+        if self.hovered:
+            painter.setPen(QPen(QColor("#ffffff"), 2))
+            painter.drawArc(center.x() - radius + 3, center.y() - radius + 3, (radius - 3) * 2, (radius - 3) * 2, 35 * 16, 105 * 16)
+
+        painter.setPen(side_color)
+        font = QFont("Microsoft YaHei", max(15, int(radius * 0.72)), QFont.Weight.Bold)
+        painter.setFont(font)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.piece)
+
+
+class BoardFrame(QFrame):
+    """Wooden board surface with grid, palace diagonals and a river label."""
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.fillRect(self.rect(), QColor("#c58a56"))
+        left, top, right, bottom = 18, 18, self.width() - 18, self.height() - 18
+        cell_w = (right - left) / 8
+        cell_h = (bottom - top) / 9
+        line_pen = QPen(QColor("#88542f"), 1)
+        painter.setPen(line_pen)
+        river_top = top + cell_h * 4
+        river_bottom = top + cell_h * 5
+        painter.fillRect(int(left), int(river_top), int(right - left), int(cell_h), QColor("#d8a46b"))
+        for col in range(9):
+            x = left + col * cell_w
+            painter.drawLine(int(x), int(top), int(x), int(river_top))
+            painter.drawLine(int(x), int(river_bottom), int(x), int(bottom))
+        for row in range(10):
+            y = top + row * cell_h
+            painter.drawLine(int(left), int(y), int(right), int(y))
+        painter.drawLine(int(left), int(river_top), int(right), int(river_top))
+        painter.drawLine(int(left), int(river_bottom), int(right), int(river_bottom))
+        painter.setPen(QPen(QColor("#89562f"), 1))
+        for y0, y1 in ((top, top + 2 * cell_h), (bottom, bottom - 2 * cell_h)):
+            painter.drawLine(int(left + 3 * cell_w), int(y0), int(left + 5 * cell_w), int(y1))
+            painter.drawLine(int(left + 5 * cell_w), int(y0), int(left + 3 * cell_w), int(y1))
+        painter.setPen(QColor("#87572f"))
+        painter.setFont(QFont("Microsoft YaHei", 14, QFont.Weight.Bold))
+        river = QRectF(left, river_top, right - left, cell_h)
+        painter.drawText(river, Qt.AlignmentFlag.AlignCenter, "楚河                 汉界")
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.load_ui_fonts()
         self.setWindowTitle("AI象棋对弈助手")
         self.resize(1120, 840)
         self.setMinimumSize(980, 760)
@@ -71,6 +182,12 @@ class MainWindow(QMainWindow):
         root.addWidget(footer)
         self.apply_styles()
         self.refresh_board()
+
+    @staticmethod
+    def load_ui_fonts():
+        font_path = Path(r"C:\Windows\Fonts\msyh.ttc")
+        if font_path.exists():
+            QFontDatabase.addApplicationFont(str(font_path))
 
     def build_header(self):
         header = QFrame()
@@ -114,7 +231,7 @@ class MainWindow(QMainWindow):
         legend.setSpacing(12)
         red_legend = QLabel("● 红方")
         red_legend.setObjectName("legend_red")
-        blue_legend = QLabel("● 黑方")
+        blue_legend = QLabel("● 蓝方")
         blue_legend.setObjectName("legend_blue")
         legend.addWidget(red_legend)
         legend.addWidget(blue_legend)
@@ -124,15 +241,15 @@ class MainWindow(QMainWindow):
         legend.addWidget(legend_note)
         layout.addLayout(legend)
 
-        board_frame = QFrame()
+        board_frame = BoardFrame()
         board_frame.setObjectName("board_frame")
         board_layout = QGridLayout(board_frame)
-        board_layout.setContentsMargins(16, 16, 16, 16)
-        board_layout.setSpacing(2)
+        board_layout.setContentsMargins(12, 12, 12, 12)
+        board_layout.setSpacing(0)
         for row in range(10):
             row_buttons = []
             for col in range(9):
-                button = QPushButton(self.board[row][col])
+                button = PieceButton()
                 button.setObjectName("piece_button")
                 button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
                 button.setMinimumSize(54, 48)
@@ -237,6 +354,11 @@ class MainWindow(QMainWindow):
         return board
 
     @staticmethod
+    def display_side(side):
+        """Return the user-facing color name while keeping stored side data stable."""
+        return "蓝方" if side == "黑方" else side
+
+    @staticmethod
     def initial_sides():
         sides = [[None for _ in range(9)] for _ in range(10)]
         for row in (0, 2, 3):
@@ -280,7 +402,7 @@ class MainWindow(QMainWindow):
 
     def cell_clicked(self, row, col):
         if self.game_over:
-            self.status_label.setText(f"棋局已结束：{self.winner or '和棋'}，请点击开始新对弈")
+            self.status_label.setText(f"棋局已结束：{self.display_side(self.winner) or '和棋'}，请点击开始新对弈")
             return
         piece = self.board[row][col]
         if self.selected is None:
@@ -289,7 +411,7 @@ class MainWindow(QMainWindow):
                 logging.warning("select empty square row=%s col=%s", row, col)
                 return
             if self.sides[row][col] != self.current_turn:
-                self.status_label.setText(f"现在是{self.current_turn}回合，不能移动对方棋子")
+                self.status_label.setText(f"现在是{self.display_side(self.current_turn)}回合，不能移动对方棋子")
                 logging.warning("move rejected wrong side turn=%s piece_side=%s", self.current_turn, self.sides[row][col])
                 return
             self.selected = (row, col)
@@ -331,23 +453,25 @@ class MainWindow(QMainWindow):
         if captured_piece in {"帥", "將"}:
             self.game_over = True
             self.winner = side
-            self.turn_label.setText(f"{side}胜利")
-            self.status_label.setText(f"棋局结束：{side}吃掉对方将帅，{side}胜利")
+            display_side = self.display_side(side)
+            self.turn_label.setText(f"{display_side}胜利")
+            self.status_label.setText(f"棋局结束：{display_side}吃掉对方将帅，{display_side}胜利")
         else:
             self.current_turn = opponent
-            self.turn_label.setText(f"{self.current_turn}回合")
+            self.turn_label.setText(f"{self.display_side(self.current_turn)}回合")
             if not self.has_legal_moves(opponent):
                 self.game_over = True
                 if self.is_in_check(opponent):
                     self.winner = side
-                    self.turn_label.setText(f"{side}胜利")
-                    self.status_label.setText(f"将死：{opponent}无合法走法，{side}胜利")
+                    display_side = self.display_side(side)
+                    self.turn_label.setText(f"{display_side}胜利")
+                    self.status_label.setText(f"将死：{self.display_side(opponent)}无合法走法，{display_side}胜利")
                 else:
                     self.winner = "和棋"
                     self.turn_label.setText("和棋")
                     self.status_label.setText("棋局结束：当前一方无合法走法，判为和棋")
             elif self.is_in_check(opponent):
-                self.status_label.setText(f"走子成功：{moving_piece} 已移动，{opponent}被将军")
+                self.status_label.setText(f"走子成功：{moving_piece} 已移动，{self.display_side(opponent)}被将军")
             else:
                 self.status_label.setText(f"走子成功：{moving_piece} 已移动")
         logging.info("move piece=%s from=%s to=%s", moving_piece, [source_row, source_col], [row, col])
@@ -471,21 +595,8 @@ class MainWindow(QMainWindow):
             for col in range(9):
                 button = self.board_buttons[row][col]
                 piece = self.board[row][col]
-                button.setText(piece)
                 side = self.sides[row][col]
-                # Use a clear red/blue visual language so the two sides are
-                # distinguishable at a glance during a screen recording.
-                piece_color = "#d7374a" if side == "红方" else "#2563eb" if side == "黑方" else "#64748b"
-                if (row, col) == self.selected:
-                    button.setStyleSheet(
-                        f"font-size: 20px; font-weight: bold; color: {piece_color}; "
-                        "background: #ffd36e; border: 3px solid #c45d3e; border-radius: 5px;"
-                    )
-                else:
-                    button.setStyleSheet(
-                        f"font-size: 20px; font-weight: bold; color: {piece_color}; "
-                        "background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px;"
-                    )
+                button.set_piece(piece, side, (row, col) == self.selected)
 
     def save_game(self):
         try:
@@ -540,11 +651,11 @@ class MainWindow(QMainWindow):
             self.winner = game_data.get("winner")
             self.selected = None
             self.turn_label.setText(
-                f"{self.winner}胜利" if self.game_over and self.winner not in {None, "和棋"}
-                else "和棋" if self.game_over else f"{self.current_turn}回合"
+                f"{self.display_side(self.winner)}胜利" if self.game_over and self.winner not in {None, "和棋"}
+                else "和棋" if self.game_over else f"{self.display_side(self.current_turn)}回合"
             )
             self.status_label.setText(
-                f"棋局读取成功：共 {len(self.moves)} 步，结果为{self.winner}"
+                f"棋局读取成功：共 {len(self.moves)} 步，结果为{self.display_side(self.winner)}"
                 if self.game_over else f"棋局读取成功：共 {len(self.moves)} 步"
             )
             logging.info("load game successfully moves=%s", len(self.moves))
@@ -556,7 +667,7 @@ class MainWindow(QMainWindow):
     def finish_game(self):
         if self.game_over:
             self.status_label.setText(
-                f"复盘已生成：{self.winner or '和棋'}，本局共 {len(self.moves)} 步，可开始新对弈"
+                f"复盘已生成：{self.display_side(self.winner) or '和棋'}，本局共 {len(self.moves)} 步，可开始新对弈"
             )
         else:
             self.status_label.setText(
@@ -567,30 +678,30 @@ class MainWindow(QMainWindow):
     @staticmethod
     def apply_styles():
         QApplication.instance().setStyleSheet("""
-            QWidget#central { background: #f3f6f8; }
-            QFrame#header, QFrame#card { background: white; border: 1px solid #e1e8ec; border-radius: 16px; }
-            QFrame#header { background: #17324d; border: none; }
-            QLabel#title { color: white; font-size: 27px; font-weight: 700; }
-            QLabel#subtitle { color: #b9ccda; font-size: 13px; margin-top: 4px; }
-            QLabel#badge { color: #d9f7e8; background: #245b4a; border-radius: 12px; padding: 8px 12px; font-size: 12px; }
-            QLabel#section_title { color: #17324d; font-size: 18px; font-weight: 700; }
-            QLabel#muted, QLabel#footer { color: #71808b; font-size: 12px; }
-            QLabel#board_badge { color: #8b5b20; background: #fff2d4; border: 1px solid #f0d9a6; border-radius: 9px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
-            QLabel#legend_red { color: #d7374a; font-size: 12px; font-weight: 700; }
-            QLabel#legend_blue { color: #2563eb; font-size: 12px; font-weight: 700; }
-            QLabel#turn { color: #b24b32; background: #fff1eb; border-radius: 10px; padding: 10px; font-size: 16px; font-weight: 700; }
-            QLabel#status { color: #536771; background: #f5f8fa; border-radius: 10px; padding: 12px; font-size: 13px; }
-            QLabel#security_badge { color: #24704b; background: #eaf8ef; border: 1px solid #bfe7cc; border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 700; }
-            QFrame#board_frame { background: #e9bf7a; border: 5px solid #9b5a31; border-radius: 12px; }
-            QPushButton#piece_button { color: #2563eb; background: #fff8e6; border: 1px solid #d49a5f; border-radius: 7px; }
-            QPushButton#piece_button:hover { background: #ffe8b8; border-color: #bc723d; }
-            QPushButton#primary_button { color: white; background: #c45d3e; border: none; border-radius: 9px; padding: 12px; font-size: 14px; font-weight: 700; }
-            QPushButton#primary_button:hover { background: #a94d33; }
-            QPushButton#secondary_button { color: #245878; background: #eef5f8; border: 1px solid #d5e3e9; border-radius: 9px; padding: 10px; font-size: 13px; }
-            QPushButton#secondary_button:hover { background: #dcebf2; }
-            QFrame#tip_card { background: #fff8e8; border: 1px solid #f0d9a6; border-radius: 14px; }
-            QLabel#tip_title { color: #8b5b20; font-size: 14px; font-weight: 700; }
-            QLabel#tip_text { color: #7b684b; font-size: 13px; }
+            QWidget#central { background: #0d1726; }
+            QFrame#header, QFrame#card { background: #15263c; border: 1px solid #243d59; border-radius: 18px; }
+            QFrame#header { background: #10243a; border: 1px solid #2c4c70; }
+            QLabel#title { color: #f7fbff; font-size: 28px; font-weight: 800; }
+            QLabel#subtitle { color: #9db6d0; font-size: 13px; margin-top: 4px; }
+            QLabel#badge { color: #c8f7e1; background: #174936; border: 1px solid #2d7c5e; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 700; }
+            QLabel#section_title { color: #f1f7ff; font-size: 18px; font-weight: 700; }
+            QLabel#muted, QLabel#footer { color: #8fa7be; font-size: 12px; }
+            QLabel#board_badge { color: #f7d89a; background: #4a321d; border: 1px solid #805b2f; border-radius: 9px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+            QLabel#legend_red { color: #ff7180; font-size: 12px; font-weight: 700; }
+            QLabel#legend_blue { color: #6fa8ff; font-size: 12px; font-weight: 700; }
+            QLabel#turn { color: #f7fbff; background: #244e7e; border: 1px solid #3b77b8; border-radius: 12px; padding: 11px; font-size: 17px; font-weight: 800; }
+            QLabel#status { color: #b8cce0; background: #102238; border: 1px solid #243e5c; border-radius: 11px; padding: 12px; font-size: 13px; }
+            QLabel#security_badge { color: #a8f1ca; background: #163c32; border: 1px solid #287059; border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 700; }
+            QFrame#board_frame { background: #c28751; border: 8px solid #6e402a; border-radius: 18px; }
+            QPushButton#piece_button { color: #2563eb; background: transparent; border: 1px solid #b77945; border-radius: 28px; padding: 0px; }
+            QPushButton#piece_button:hover { background: #f8e5ba; border-color: #ffe3a3; }
+            QPushButton#primary_button { color: white; background: #dd5a4e; border: 1px solid #ff8b7e; border-radius: 11px; padding: 13px; font-size: 14px; font-weight: 800; }
+            QPushButton#primary_button:hover { background: #f06b5d; }
+            QPushButton#secondary_button { color: #d3e4f5; background: #1b344f; border: 1px solid #33587d; border-radius: 10px; padding: 10px; font-size: 13px; }
+            QPushButton#secondary_button:hover { color: white; background: #274b70; border-color: #4e83b4; }
+            QFrame#tip_card { background: #282c3c; border: 1px solid #635b55; border-radius: 14px; }
+            QLabel#tip_title { color: #ffd48e; font-size: 14px; font-weight: 700; }
+            QLabel#tip_text { color: #d7c7ac; font-size: 13px; }
         """)
 
 
