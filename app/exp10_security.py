@@ -122,11 +122,13 @@ def valid_success(result):
     if not isinstance(result, dict) or result.get("status") != "ok":
         return False
     question, answer, sources = (result.get(name) for name in ("question", "answer", "sources"))
+    direct_cloud = (result.get("mode") == "cloud" and result.get("direct_cloud") is True
+                    and sources == [] and result.get("retrieved") == [])
     if (not isinstance(question, str) or not question.strip() or len(question) > 2 * QUESTION_LIMIT
             or question != redact(question)
             or result.get("mode") not in ("offline", "cloud") or not isinstance(answer, str)
             or not answer.strip() or len(answer) > ANSWER_LIMIT or answer != redact(answer)
-            or not valid_sources(sources) or not sources):
+            or not valid_sources(sources) or (not sources and not direct_cloud)):
         return False
     items = result.get("retrieved")
     if not isinstance(items, list):

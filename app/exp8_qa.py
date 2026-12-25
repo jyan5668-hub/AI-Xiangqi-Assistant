@@ -66,15 +66,16 @@ class KnowledgeDialog(QDialog):
         self.mode = QComboBox()
         self.mode.addItem("本地资料", "offline")
         self.mode.addItem("云端 AI（发送问题及检索资料）", "cloud")
+        self.mode.setMinimumWidth(210)
         self.submit = QPushButton("查询 / 重试")
         self.cancel = QPushButton("取消等待")
         self.save = QPushButton("保存笔记")
         for widget in (self.mode, self.submit, self.cancel, self.save):
             actions.addWidget(widget)
         layout.addLayout(actions)
-        cloud_hint = QLabel("云端配置（只在本机内存中使用，不会保存）")
-        cloud_hint.setStyleSheet("color:#6b7b8c;font-size:12px;")
-        layout.addWidget(cloud_hint)
+        self.cloud_hint = QLabel("云端配置（只在本机内存中使用，不会保存）")
+        self.cloud_hint.setStyleSheet("color:#6b7b8c;font-size:12px;")
+        layout.addWidget(self.cloud_hint)
         endpoint_row = QHBoxLayout()
         self.endpoint = QLineEdit(os.getenv("LLM_ENDPOINT", "https://api.deepseek.com/v1"))
         self.endpoint.setPlaceholderText("接口地址，例如 https://api.deepseek.com/v1")
@@ -87,6 +88,7 @@ class KnowledgeDialog(QDialog):
         endpoint_row.addWidget(self.model_name, 1)
         endpoint_row.addWidget(self.api_key, 2)
         layout.addLayout(endpoint_row)
+        self.cloud_fields = [self.endpoint, self.model_name, self.api_key]
         self.status = QLabel("等待输入")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -98,15 +100,30 @@ class KnowledgeDialog(QDialog):
         layout.addWidget(self.sources)
         self.submit.clicked.connect(self.start)
         self.question.returnPressed.connect(self.start)
+        self.mode.currentIndexChanged.connect(self.mode_changed)
         self.cancel.clicked.connect(self.cancel_active)
         self.save.clicked.connect(self.save_note)
         self.finished.connect(self.cancel_active)
+        self.mode_changed()
+        self.status.setText("等待输入")
         self.update_controls()
+
+    def mode_changed(self):
+        """Keep local and cloud paths visibly and behaviorally separate."""
+        cloud = self.mode.currentData() == "cloud"
+        for field in self.cloud_fields:
+            field.setEnabled(cloud)
+        self.cloud_hint.setEnabled(cloud)
+        if self.active is None:
+            self.status.setText("云端模式已启用，可输入密钥后查询。" if cloud else
+                                "本地资料模式已启用，不会发送网络请求。")
+            self.update_controls()
 
     def update_controls(self):
         self.submit.setEnabled(self.active is None)
         self.cancel.setEnabled(self.active is not None)
         self.save.setEnabled(bool(self.completed) and not self.saved)
+        self.mode.setEnabled(self.active is None)
 
     def start(self):
         if self.active is not None:
@@ -117,9 +134,9 @@ class KnowledgeDialog(QDialog):
         question = self.question.text()
         mode = self.mode.currentData()
         backend = self.backend
-        api_key = self.api_key.text().strip() or os.getenv("LLM_API_KEY", "").strip()
-        endpoint = self.endpoint.text().strip() or "https://api.deepseek.com/v1"
-        model_name = self.model_name.text().strip() or "deepseek-chat"
+        api_key = (self.api_key.text().strip() or os.getenv("LLM_API_KEY", "").strip()) if mode == "cloud" else ""
+        endpoint = (self.endpoint.text().strip() or "https://api.deepseek.com/v1") if mode == "cloud" else ""
+        model_name = (self.model_name.text().strip() or "deepseek-chat") if mode == "cloud" else ""
         if mode == "cloud" and self.backend is ask and not api_key:
             self.status.setText("云端 AI 暂不可用，尚未配置 API 密钥。请在上方输入，或切换到本地资料模式。")
             self.answer.setPlainText("云端查询暂不可用。当前未检测到 API Key，查询未发送。")
@@ -168,7 +185,10 @@ class KnowledgeDialog(QDialog):
         self.active = None
         if valid_success(result) and result["question"] == validate_question(job.question) and result["mode"] == job.mode:
             self.answer.setPlainText(result["answer"])
-            self.sources.setText("来源  " + "、".join(result["sources"]))
+            source_text = "、".join(result["sources"])
+            if result.get("direct_cloud") and not source_text:
+                source_text = "云端模型直答（本地资料未覆盖）"
+            self.sources.setText("来源  " + source_text)
             self.completed = (task, result)
             self.status.setText("查询完成。保存前请核对来源与内容。")
         else:
