@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QProcess
@@ -156,12 +157,17 @@ class ExperimentCenterDialog(QDialog):
         if self.test_process is not None:
             return
         self.reliability_button.setEnabled(False)
-        self.output.setPlainText("实验9正在运行pytest回归测试，请稍候……")
+        self.output.setPlainText("实验9正在运行 pytest 回归测试，请稍候……\n测试过程中的点号代表已完成的测试项目。")
         process = QProcess(self)
         self.test_process = process
         process.setWorkingDirectory(str(ROOT))
         process.setProgram(sys.executable)
-        process.setArguments(["-m", "pytest", "-q"])
+        temp_root = ROOT / "tmp"
+        temp_root.mkdir(exist_ok=True)
+        test_temp = Path(tempfile.mkdtemp(prefix="pytest-ui-", dir=temp_root))
+        self._pytest_temp = test_temp
+        process.setArguments(["-m", "pytest", "-q", "--disable-warnings", "--basetemp", str(test_temp)])
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         process.readyReadStandardOutput.connect(self._read_test_output)
         process.readyReadStandardError.connect(self._read_test_output)
         process.finished.connect(self._test_finished)
@@ -170,13 +176,18 @@ class ExperimentCenterDialog(QDialog):
     def _read_test_output(self):
         if self.test_process is None:
             return
-        data = bytes(self.test_process.readAllStandardOutput()) + bytes(self.test_process.readAllStandardError())
+        data = bytes(self.test_process.readAllStandardOutput())
         if data:
-            self.output.appendPlainText(data.decode("utf-8", errors="replace"))
+            self.output.moveCursor(self.output.textCursor().MoveOperation.End)
+            self.output.insertPlainText(data.decode("utf-8", errors="replace"))
+            self.output.ensureCursorVisible()
 
     def _test_finished(self, exit_code, _exit_status):
         self._read_test_output()
-        self.output.appendPlainText(f"\n实验9回归测试结束，exit_code={exit_code}")
+        if exit_code == 0:
+            self.output.appendPlainText("\n实验9结果：PASS，pytest 回归测试全部通过。")
+        else:
+            self.output.appendPlainText(f"\n实验9结果：FAIL，exit_code={exit_code}。请查看上方失败信息。")
         self.reliability_button.setEnabled(True)
         self.test_process = None
 

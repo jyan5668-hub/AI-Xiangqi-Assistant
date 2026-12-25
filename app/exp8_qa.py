@@ -1,5 +1,6 @@
 """Desktop knowledge QA and local note saving."""
 import logging
+import os
 from functools import partial
 from pathlib import Path
 from uuid import uuid4
@@ -93,6 +94,12 @@ class KnowledgeDialog(QDialog):
         question = self.question.text()
         mode = self.mode.currentData()
         backend = self.backend
+        if mode == "cloud" and self.backend is ask and not os.getenv("LLM_API_KEY", "").strip():
+            self.status.setText("云端 AI 暂不可用，尚未配置 API 密钥。请先设置 LLM_API_KEY，或切换到本地资料模式。")
+            self.answer.setPlainText("云端查询暂不可用。当前电脑没有检测到 LLM_API_KEY，查询未发送。")
+            self.sources.clear()
+            self.update_controls()
+            return
         if mode == "cloud" and validate_question(question) is not None:
             try:
                 host = configured_host()
