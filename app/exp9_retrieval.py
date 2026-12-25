@@ -10,6 +10,7 @@ TOPIC_PATTERNS = {
     "项目范围": re.compile(r"象棋引擎|ai\s*对弈|本地练习|基础走子|将军|将死|重复局面|终局|棋盘尺寸|10\s*[×x]\s*9", re.I),
     "兵卒移动规则": re.compile(r"红兵|黑卒|兵卒|红方的兵|黑方的卒|过河"),
     "马的移动规则": re.compile(r"马|走日|马腿|拐角|马脚"),
+    "象的移动规则": re.compile(r"象|相|走田|田字|象眼|河界"),
     "棋局保存": re.compile(
         r"data/games\.json|current_turn|saved_at|存档|历史对局|"
         r"(?:棋局|棋盘|对局|json).*(?:保存|持久化|文件|记录|写入|读取|损坏)|"

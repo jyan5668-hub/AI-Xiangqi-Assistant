@@ -162,6 +162,8 @@ class OfflineDemoModel:
             conclusion = "红兵未过河只能向前走一格；过河后可以向前或横向走一格。"
         elif "马" in question or "走日" in question:
             conclusion = "马走日字，横一竖二或横二竖一，马腿被挡住时不能走。"
+        elif "象" in question or "相" in question or "走田" in question:
+            conclusion = "象和相走田字，不能过河，象眼被挡住时不能走。"
         elif "RAG" in question or "检索" in question:
             conclusion = "RAG 先检索相关片段，再把片段和来源编号加入模型上下文。"
         elif "引擎" in question or "AI" in question:
