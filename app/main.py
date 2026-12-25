@@ -100,12 +100,29 @@ class MainWindow(QMainWindow):
         top = QHBoxLayout()
         heading = QLabel("开始一局对弈")
         heading.setObjectName("section_title")
-        hint = QLabel("红方红色 · 黑方蓝色 · 点击棋子和目标位置进行操作")
+        hint = QLabel("点击棋子后选择目标位置")
         hint.setObjectName("muted")
         top.addWidget(heading)
         top.addStretch()
         top.addWidget(hint)
+        board_badge = QLabel("10 × 9")
+        board_badge.setObjectName("board_badge")
+        top.addWidget(board_badge)
         layout.addLayout(top)
+
+        legend = QHBoxLayout()
+        legend.setSpacing(12)
+        red_legend = QLabel("● 红方")
+        red_legend.setObjectName("legend_red")
+        blue_legend = QLabel("● 黑方")
+        blue_legend.setObjectName("legend_blue")
+        legend.addWidget(red_legend)
+        legend.addWidget(blue_legend)
+        legend.addStretch()
+        legend_note = QLabel("每一步自动检查规则")
+        legend_note.setObjectName("muted")
+        legend.addWidget(legend_note)
+        layout.addLayout(legend)
 
         board_frame = QFrame()
         board_frame.setObjectName("board_frame")
@@ -143,6 +160,9 @@ class MainWindow(QMainWindow):
         self.status_label.setObjectName("status")
         self.status_label.setWordWrap(True)
         status_layout.addWidget(self.status_label)
+        safety = QLabel("● 规则校验已开启")
+        safety.setObjectName("security_badge")
+        status_layout.addWidget(safety)
         panel.addWidget(status_card)
 
         action_card = QFrame()
@@ -555,11 +575,15 @@ class MainWindow(QMainWindow):
             QLabel#badge { color: #d9f7e8; background: #245b4a; border-radius: 12px; padding: 8px 12px; font-size: 12px; }
             QLabel#section_title { color: #17324d; font-size: 18px; font-weight: 700; }
             QLabel#muted, QLabel#footer { color: #71808b; font-size: 12px; }
+            QLabel#board_badge { color: #8b5b20; background: #fff2d4; border: 1px solid #f0d9a6; border-radius: 9px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+            QLabel#legend_red { color: #d7374a; font-size: 12px; font-weight: 700; }
+            QLabel#legend_blue { color: #2563eb; font-size: 12px; font-weight: 700; }
             QLabel#turn { color: #b24b32; background: #fff1eb; border-radius: 10px; padding: 10px; font-size: 16px; font-weight: 700; }
             QLabel#status { color: #536771; background: #f5f8fa; border-radius: 10px; padding: 12px; font-size: 13px; }
+            QLabel#security_badge { color: #24704b; background: #eaf8ef; border: 1px solid #bfe7cc; border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 700; }
             QFrame#board_frame { background: #e9bf7a; border: 5px solid #9b5a31; border-radius: 12px; }
-            QPushButton#piece_button { color: #2563eb; background: #fff4d6; border: 1px solid #c9894f; border-radius: 5px; }
-            QPushButton#piece_button:hover { background: #ffe5ad; }
+            QPushButton#piece_button { color: #2563eb; background: #fff8e6; border: 1px solid #d49a5f; border-radius: 7px; }
+            QPushButton#piece_button:hover { background: #ffe8b8; border-color: #bc723d; }
             QPushButton#primary_button { color: white; background: #c45d3e; border: none; border-radius: 9px; padding: 12px; font-size: 14px; font-weight: 700; }
             QPushButton#primary_button:hover { background: #a94d33; }
             QPushButton#secondary_button { color: #245878; background: #eef5f8; border: 1px solid #d5e3e9; border-radius: 9px; padding: 10px; font-size: 13px; }
