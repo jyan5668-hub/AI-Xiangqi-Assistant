@@ -115,32 +115,42 @@ class BoardFrame(QFrame):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("#c58a56"))
-        left, top, right, bottom = 18, 18, self.width() - 18, self.height() - 18
-        cell_w = (right - left) / 8
-        cell_h = (bottom - top) / 9
+        wood = QLinearGradient(0, 0, self.width(), self.height())
+        wood.setColorAt(0, QColor("#e0b378"))
+        wood.setColorAt(0.48, QColor("#d19a61"))
+        wood.setColorAt(1, QColor("#bf804b"))
+        painter.fillRect(self.rect(), wood)
+        # The buttons occupy ten rows by nine columns. Their centers are the
+        # intersections of the Xiangqi grid, so the first and last pieces sit
+        # directly on the outer grid lines like a physical board.
+        left, top, right, bottom = 20, 20, self.width() - 20, self.height() - 20
+        cell_w = (right - left) / 9
+        cell_h = (bottom - top) / 10
+        grid_x = lambda col: left + (col + 0.5) * cell_w
+        grid_y = lambda row: top + (row + 0.5) * cell_h
         line_pen = QPen(QColor("#88542f"), 1)
         painter.setPen(line_pen)
-        river_top = top + cell_h * 4
-        river_bottom = top + cell_h * 5
-        painter.fillRect(int(left), int(river_top), int(right - left), int(cell_h), QColor("#d8a46b"))
+        river_top = grid_y(4)
+        river_bottom = grid_y(5)
+        painter.fillRect(int(left), int(river_top), int(right - left), int(river_bottom - river_top), QColor("#d8a46b"))
         for col in range(9):
-            x = left + col * cell_w
-            painter.drawLine(int(x), int(top), int(x), int(river_top))
-            painter.drawLine(int(x), int(river_bottom), int(x), int(bottom))
+            x = grid_x(col)
+            painter.drawLine(int(x), int(grid_y(0)), int(x), int(river_top))
+            painter.drawLine(int(x), int(river_bottom), int(x), int(grid_y(9)))
         for row in range(10):
-            y = top + row * cell_h
-            painter.drawLine(int(left), int(y), int(right), int(y))
-        painter.drawLine(int(left), int(river_top), int(right), int(river_top))
-        painter.drawLine(int(left), int(river_bottom), int(right), int(river_bottom))
+            y = grid_y(row)
+            painter.drawLine(int(grid_x(0)), int(y), int(grid_x(8)), int(y))
         painter.setPen(QPen(QColor("#89562f"), 1))
-        for y0, y1 in ((top, top + 2 * cell_h), (bottom, bottom - 2 * cell_h)):
-            painter.drawLine(int(left + 3 * cell_w), int(y0), int(left + 5 * cell_w), int(y1))
-            painter.drawLine(int(left + 5 * cell_w), int(y0), int(left + 3 * cell_w), int(y1))
+        for y0, y1 in ((0, 2), (9, 7)):
+            painter.drawLine(int(grid_x(3)), int(grid_y(y0)), int(grid_x(5)), int(grid_y(y1)))
+            painter.drawLine(int(grid_x(5)), int(grid_y(y0)), int(grid_x(3)), int(grid_y(y1)))
         painter.setPen(QColor("#87572f"))
         painter.setFont(QFont("Microsoft YaHei", 14, QFont.Weight.Bold))
-        river = QRectF(left, river_top, right - left, cell_h)
+        river = QRectF(left, river_top, right - left, river_bottom - river_top)
         painter.drawText(river, Qt.AlignmentFlag.AlignCenter, "楚河                 汉界")
+        painter.setPen(QPen(QColor("#6e402a"), 8))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(self.rect().adjusted(4, 4, -4, -4), 16, 16)
 
 
 class MainWindow(QMainWindow):
@@ -292,6 +302,8 @@ class MainWindow(QMainWindow):
         action_layout.addWidget(action_title)
         start = QPushButton("＋  开始新对弈")
         start.setObjectName("primary_button")
+        start.setFont(QFont("Microsoft YaHei", 12, QFont.Weight.Bold))
+        start.setMinimumHeight(44)
         start.clicked.connect(self.start_game)
         action_layout.addWidget(start)
         for text, callback in (
@@ -303,6 +315,8 @@ class MainWindow(QMainWindow):
         ):
             button = QPushButton(text)
             button.setObjectName("secondary_button")
+            button.setFont(QFont("Microsoft YaHei", 11, QFont.Weight.DemiBold))
+            button.setMinimumHeight(38)
             button.clicked.connect(callback)
             action_layout.addWidget(button)
         panel.addWidget(action_card)
