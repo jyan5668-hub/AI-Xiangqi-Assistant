@@ -33,8 +33,15 @@ class QueryJob(QRunnable):
             result = self.backend(self.question, self.mode)
             if not isinstance(result, dict):
                 result = {}
-        except Exception:
-            result = dict(status="unavailable", answer="问答运行失败，请重试或切换本地资料。", sources=[])
+        except Exception as exc:
+            # Keep the UI actionable while preventing exception text from leaking
+            # request data or credentials.
+            detail = str(exc)
+            if detail.startswith("HTTP ") and detail[5:].isdigit():
+                detail = detail[:9]
+            else:
+                detail = "配置或网络错误"
+            result = dict(status="unavailable", answer=f"问答运行失败，请重试或切换本地资料。\n错误详情：{detail}", sources=[])
         self.result.ready.emit(self.task, result)
 
 

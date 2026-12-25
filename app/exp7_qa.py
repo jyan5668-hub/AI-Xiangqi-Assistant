@@ -79,8 +79,17 @@ def ask(question, mode="offline", *, cloud_approved=False, model_factory=make_qa
     except UnsafeKnowledge:
         result.update(status="unavailable", answer="资料完整性校验失败，请恢复已审核的知识库。")
         logging.warning("QA knowledge rejected: integrity_check_failed")
-    except (RuntimeError, OSError, ValueError):
-        result.update(status="unavailable", answer="模型或资料暂不可用。请检查配置和网络后手动重试。")
+    except (RuntimeError, OSError, ValueError) as exc:
+        # Surface a short, safe diagnostic. Never include the request, key, or
+        # provider response body in the user-visible result.
+        detail = str(exc)
+        if detail.startswith("HTTP ") and detail[5:].isdigit():
+            detail = detail[:9]
+        elif detail.startswith("模型调用失败："):
+            detail = detail[:20]
+        else:
+            detail = "配置或网络错误"
+        result.update(status="unavailable", answer=f"模型或资料暂不可用，请检查配置和网络后手动重试。\n错误详情：{detail}")
         logging.info("QA unavailable: model_or_configuration_error")
     finally:
         result["elapsed_ms"] = round((perf_counter() - started) * 1000, 2)

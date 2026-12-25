@@ -213,8 +213,14 @@ class OpenAICompatibleModel:
                     raise RuntimeError("response_size_limit")
                 payload = json.loads(raw.decode("utf-8"))
             return payload["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as exc:
+            # Keep the useful HTTP status while avoiding the response body, which may
+            # contain provider-specific details. The UI can now distinguish a bad key
+            # (401/403), quota (402/429), and server failure (5xx).
+            raise RuntimeError(f"HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
-            raise RuntimeError(f"模型调用失败：{exc}") from exc
+            detail = "网络错误" if isinstance(exc, (urllib.error.URLError, TimeoutError)) else "响应格式错误"
+            raise RuntimeError(f"模型调用失败：{detail}") from exc
 
 
 def make_model(mode: str):

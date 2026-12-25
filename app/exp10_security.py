@@ -20,7 +20,7 @@ NOTE_LIMIT = 6000
 CONTEXT_LIMIT = 4096
 RESPONSE_BYTES = 256 * 1024
 REQUEST_TIMEOUT = 20
-DEFAULT_ENDPOINT = "https://api.openai.com/v1"
+DEFAULT_ENDPOINT = "https://api.deepseek.com/v1"
 APPROVED_DOCUMENT = "xiangqi_rules.md"
 DOCUMENT_DIGEST = "6369c605829b96627b42b78eee37bbd8101dd554ff93f791c8240b96ade93320"
 SOURCE_ID = re.compile(r"K-\d{3,}", re.ASCII)
@@ -108,7 +108,7 @@ def make_qa_model(mode):
     endpoint = os.getenv("LLM_ENDPOINT", DEFAULT_ENDPOINT)
     validated_endpoint(endpoint)
     return OpenAICompatibleModel(
-        key, os.getenv("LLM_MODEL", "gpt-4o-mini"), endpoint, timeout=REQUEST_TIMEOUT,
+        key, os.getenv("LLM_MODEL", "deepseek-chat"), endpoint, timeout=REQUEST_TIMEOUT,
         opener=urllib.request.build_opener(NoRedirect()).open, max_response_bytes=RESPONSE_BYTES,
     )
 
