@@ -37,8 +37,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("AI象棋对弈助手")
-        self.resize(1120, 760)
-        self.setMinimumSize(980, 680)
+        self.resize(1120, 840)
+        self.setMinimumSize(980, 760)
 
         self.current_turn = "红方"
         self.board = self.initial_board()
@@ -162,6 +162,7 @@ class MainWindow(QMainWindow):
             ("保存当前棋局", self.save_game),
             ("结束并复盘", self.finish_game),
             ("象棋知识问答", self.open_knowledge),
+            ("实验5-10能力中心", self.open_experiment_center),
         ):
             button = QPushButton(text)
             button.setObjectName("secondary_button")
@@ -193,6 +194,14 @@ class MainWindow(QMainWindow):
             self.knowledge_dialog = KnowledgeDialog(self)
         self.knowledge_dialog.show()
         self.knowledge_dialog.raise_()
+
+    def open_experiment_center(self):
+        from app.experiment_center import ExperimentCenterDialog
+
+        if not hasattr(self, "experiment_center"):
+            self.experiment_center = ExperimentCenterDialog(self)
+        self.experiment_center.show()
+        self.experiment_center.raise_()
 
     @staticmethod
     def initial_board():
@@ -564,6 +573,7 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     window = MainWindow()
+    window.start_game()
     window.show()
     sys.exit(app.exec())
 
